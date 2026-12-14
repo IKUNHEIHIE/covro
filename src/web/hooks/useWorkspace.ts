@@ -23,7 +23,7 @@ import { toThreadSummary } from '../../shared/thread-summary';
 import { submittedUserMessage } from '../../shared/user-message';
 import { messageConfirmed, withPendingMessages } from '../lib/pending-user-messages';
 import type { PendingUserMessage } from '../../shared/types';
-import { api, HttpError } from '../lib/api';
+import { api, HttpError, request } from '../lib/api';
 import { pendingSettings } from '../lib/settings';
 import { readSessionSettings, saveSessionSettings } from '../lib/session-settings';
 import {
@@ -90,7 +90,12 @@ export function useWorkspace() {
         previous[id]
           ? {
               ...previous,
-              [id]: { ...previous[id], status, ...(turnId ? { turnId } : {}) },
+              [id]: {
+                ...previous[id],
+                status,
+                ...(status === 'failed' ? { recovery: 'local' as const } : {}),
+                ...(turnId ? { turnId } : {}),
+              },
             }
           : previous,
       );
@@ -1221,13 +1226,16 @@ export function useWorkspace() {
         (draft?.kind === 'create' && draft.creationId ? draft.creationId : crypto.randomUUID());
       if (skip) activeSkipPosts.current.add(clientOperationId);
       if (draft) conversationDrafts.current.track(clientOperationId, draft);
-      if (draft?.kind === 'send') {
+      // Replace a local failure immediately. Persisted failures stay visible
+      // until the server has atomically accepted their replacement.
+      if (draft?.kind === 'send' && draft.recovery?.source !== 'server') {
         const message = body as import('../../shared/types').TaskMessage & {
           expectedTurnId?: string;
         };
-        setLocalSubmissions((previous) => ({
-          ...previous,
-          [clientOperationId]: {
+        setLocalSubmissions((previous) => {
+          const next = { ...previous };
+          if (draft.recovery) delete next[draft.recovery.id];
+          next[clientOperationId] = {
             id: clientOperationId,
             threadId: target,
             kind: kind === 'steer' ? 'steer' : 'start',
@@ -1235,8 +1243,9 @@ export function useWorkspace() {
             item: submittedUserMessage(clientOperationId, message, draft.attachments),
             status: 'submitting',
             createdAt: Date.now(),
-          },
-        }));
+          };
+          return next;
+        });
       }
       const source =
         selectedThreadRef.current?.id === target
@@ -1435,6 +1444,38 @@ export function useWorkspace() {
   );
   return {
     approvals,
+    forgetLocalFailure: (id: string) => {
+      if (errorOperation.current === id) {
+        setError(undefined);
+        setErrorDetails(undefined);
+      }
+      setLocalSubmissions((previous) => {
+        if (previous[id]?.status !== 'failed') return previous;
+        const next = { ...previous };
+        delete next[id];
+        return next;
+      });
+    },
+    deleteFailedMessage: async (failure: PendingUserMessage) => {
+      if (failure.status !== 'failed' || failure.threadId !== selectedRef.current) return false;
+      if (failure.recovery === 'local') return true;
+      try {
+        await request(
+          '/api/threads/' +
+            encodeURIComponent(failure.threadId) +
+            '/failed-messages/' +
+            encodeURIComponent(failure.id) +
+            '/delete',
+          {},
+        );
+        return true;
+      } catch (error) {
+        report(error, failure.threadId);
+        return false;
+      } finally {
+        void refreshThread(failure.threadId);
+      }
+    },
     resolveAction: (
       actionId: string,
       resolution: ActionResolution,

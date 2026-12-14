@@ -194,6 +194,10 @@ export interface ItemView {
   images?: string[];
   imageCount?: number;
   attachments?: import('./attachments.js').MediaAttachment[];
+  /** Original bound draft, before file references are rendered as native paths. */
+  submittedFileInput?: { text: string; files: import('./file-references.js').FileReference[] };
+  /** Retain skill bindings only in submission snapshots, never in native history. */
+  submittedSkills?: import('./skills.js').SkillReference[];
   /** Literal local attachments supplied by Codex, never browser upload names or URLs. */
   localAttachmentPaths?: string[];
   command?: string;
@@ -217,6 +221,8 @@ export interface ItemView {
   questionReplies?: AsyncQuestionReply[];
 }
 export interface PendingUserMessage {
+  /** Local entries have no server snapshot. Only definite failures can be recovered. */
+  recovery?: 'local' | 'server';
   id: string;
   threadId: string;
   kind: 'start' | 'steer';
@@ -495,6 +501,8 @@ export interface ResumeThreadInput extends CreateThreadInput {
   confirmExternalStopped?: boolean;
 }
 export interface TaskMessage {
+  /** Replace one definitely failed manual submission in the same thread at dispatch. */
+  replaceFailedId?: string;
   /** IDs of ready media uploads in this draft, never client paths or encoded media. */
   attachmentIds?: string[];
   files?: import('./file-references.js').FileReference[];
