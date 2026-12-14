@@ -43,6 +43,7 @@ test('matches account progress in both desktop states as quota windows change', 
   for (const expanded of [true, false]) {
     await expect(navigationToggle(page)).toHaveAttribute('aria-expanded', String(expanded));
     await expect(indicator(page)).toBeInViewport({ ratio: 1 });
+    if (expanded) await expect(indicator(page)).toHaveText('96%');
     await expect(rings).toHaveCount(2);
     await expect(rings.first().locator('.sidebar-quota-fill')).toHaveAttribute(
       'stroke-dasharray',
@@ -76,7 +77,7 @@ test('matches account progress in both desktop states as quota windows change', 
       limits: { rateLimits: { limitId: 'codex', primary: { ...weekWindow, usedPercent: 100 } } },
     },
   });
-  const settingsButton = page.locator('.sidebar-settings-trigger');
+  const themeButton = page.locator('.navigation-theme');
   for (const expanded of [false, true]) {
     await expect(navigationToggle(page)).toHaveAttribute('aria-expanded', String(expanded));
     await expect(rings).toHaveCount(1);
@@ -86,8 +87,8 @@ test('matches account progress in both desktop states as quota windows change', 
       /.+/,
     );
     await page.mouse.move(600, 120);
-    await settingsButton.focus();
-    await page.keyboard.press('Shift+Tab');
+    await themeButton.focus();
+    await page.keyboard.press('Tab');
     await expect(indicator(page)).toBeFocused();
     await expect(indicator(page)).toHaveCSS('outline-style', 'solid');
     await expect(tooltip(page)).toContainText(/7.*剩余 0%/);
@@ -208,10 +209,48 @@ test('keeps settings available in the wide and mobile navigation and localizes t
   await navigationToggle(page).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await openNavigationDrawer(page);
-  await expect(indicator(page)).toHaveCount(0);
+  await expect(indicator(page)).toHaveText('96%');
+  await indicator(page).click();
+  await expect(tooltip(page)).toContainText('剩余 96%');
+  await expect(tooltip(page)).toContainText('未报告重置时间');
+  await expect(tooltip(page)).toContainText('codex');
   await expect(page.locator('.sidebar-settings-trigger')).toBeVisible();
   await openSidebarSettings(page, 'account');
   await expect(page.locator('.account-dialog')).toContainText('剩余 96%');
+});
+
+test('a hover that opens between press and release does not consume the first click', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await confirmCompatibility(page);
+  const button = indicator(page);
+  // Reproduce the ordering on a busy renderer without a timing-dependent sleep.
+  await button.evaluate((node) => {
+    const pointer = { pointerType: 'mouse', bubbles: true, cancelable: true };
+    node.dispatchEvent(new PointerEvent('pointermove', pointer));
+    node.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  });
+  await expect(tooltip(page)).toContainText('剩余 96%');
+  await button.dispatchEvent('pointerup', { pointerType: 'mouse' });
+  await button.dispatchEvent('click', { detail: 1 });
+  await expect(tooltip(page)).toContainText('剩余 96%');
+  await button.click();
+  await expect(tooltip(page)).toHaveCount(0);
+});
+
+test.describe('touch quota details', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('two taps open and close the quota without hiding settings', async ({ page }) => {
+    await page.goto('/');
+    await confirmCompatibility(page);
+    await openNavigationDrawer(page);
+    await indicator(page).tap();
+    await expect(tooltip(page)).toContainText('剩余 96%');
+    await indicator(page).tap();
+    await expect(tooltip(page)).toHaveCount(0);
+    await expect(page.locator('.sidebar-settings-trigger')).toBeVisible();
+  });
 });
 
 test('waits for a fresh account snapshot after the overview connection reconnects', async ({

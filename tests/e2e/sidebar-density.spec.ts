@@ -203,10 +203,13 @@ test('all execution states remain single-line with accessible icons and pending 
     const detailsButton = row.locator('.thread-details-trigger');
     await expect(threadLink.locator('.thread-progress')).toHaveCount(0);
     await expect(threadLink.locator('.sr-only')).toContainText(state.label);
+    const showIcon = state.status !== 'idle' || Boolean(state.lastTurnStatus);
+    const restingIcon = showIcon ? await indicator.boundingBox() : null;
+    await threadLink.hover();
     const rowBounds = await threadLink.boundingBox();
     expect(rowBounds).not.toBeNull();
     expect(rowBounds!.height).toBeLessThanOrEqual(40);
-    if (state.status === 'idle' && !state.lastTurnStatus) {
+    if (!showIcon) {
       await expect(indicator).toHaveCount(0);
       continue;
     }
@@ -222,10 +225,13 @@ test('all execution states remain single-line with accessible icons and pending 
     ).toBe(true);
     await expect(row.locator('.thread-row-actions > .thread-status-indicator')).toHaveCount(1);
 
+    await expect(detailsButton).toHaveCSS('opacity', '1');
     const iconBounds = await indicator.boundingBox();
     const detailsBounds = await detailsButton.boundingBox();
     expect(iconBounds).not.toBeNull();
     expect(detailsBounds).not.toBeNull();
+    // Revealing the actions must not move the status out from under the pointer.
+    expect(iconBounds!.x).toBe(restingIcon!.x);
     expect(iconBounds!.y).toBeGreaterThanOrEqual(rowBounds!.y);
     expect(iconBounds!.y + iconBounds!.height).toBeLessThanOrEqual(
       rowBounds!.y + rowBounds!.height,
