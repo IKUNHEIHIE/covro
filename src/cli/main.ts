@@ -11,6 +11,7 @@ import { ensureConfig, packageInfo, packageRoot, paths, type CovroPaths } from '
 import { restartHandoffEnv } from './service-restart.js';
 import { runDaemon } from './daemon.js';
 import { service } from './service.js';
+import { authCommand } from './auth.js';
 import { UpdateManager } from '../updates/manager.js';
 import { loadConfig } from '../server/config.js';
 
@@ -20,6 +21,7 @@ export function parseArguments(args: string[]) {
   let channel: 'stable' | 'beta' | 'dev' | undefined;
   let confirm: string | undefined;
   let recoveryDataDir: string | undefined;
+  let username: string | undefined;
   const logQuery: LogQuery = {};
   let allowDowngrade = false;
   let allowUnverifiedCodex = false;
@@ -36,6 +38,7 @@ export function parseArguments(args: string[]) {
       channel = value as typeof channel;
     else if (arg === '--confirm' && value) confirm = value;
     else if (arg === '--data-dir' && value) recoveryDataDir = value;
+    else if (arg === '--username' && value) username = value;
     else if (arg === '--allow-downgrade') allowDowngrade = true;
     else if (arg === '--allow-unverified-codex') allowUnverifiedCodex = true;
     else if (arg.startsWith('-') && arg !== '--version')
@@ -44,7 +47,7 @@ export function parseArguments(args: string[]) {
   }
   const [command = 'start', subcommand, backupId] = positional;
   if (
-    positional.length > (command === 'backup' ? 3 : ['service', 'update'].includes(command) ? 2 : 1)
+    positional.length > (command === 'backup' ? 3 : ['service', 'update', 'auth'].includes(command) ? 2 : 1)
   )
     throw new Error('Too many arguments');
   if (Object.keys(logQuery).length && command !== 'logs')
@@ -64,6 +67,7 @@ export function parseArguments(args: string[]) {
     channel,
     allowDowngrade,
     allowUnverifiedCodex,
+    username,
     logQuery,
     location: paths(configPath),
   };
@@ -89,6 +93,7 @@ export async function runCommand(args: string[]) {
     channel,
     allowDowngrade,
     allowUnverifiedCodex,
+    username,
     location,
     logQuery,
   } = parseArguments(args);
@@ -104,6 +109,8 @@ export async function runCommand(args: string[]) {
         2,
       ),
     );
+  } else if (command === 'auth') {
+    console.log(JSON.stringify(await authCommand(location, subcommand, username), null, 2));
   } else if (command === 'start')
     console.log(JSON.stringify(await startBackground(location), null, 2));
   else if (command === 'run') {

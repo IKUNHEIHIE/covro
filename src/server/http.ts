@@ -38,6 +38,19 @@ import { startShellSchema } from '../shared/shell.js';
 import type { PreviewProxy } from './preview/proxy.js';
 import { visualizationCsp, visualizationDocument } from './visualization.js';
 import { streamMedia } from './media-files.js';
+import {
+  LoginLimiter,
+  SESSION_COOKIE,
+  clearedSessionCookie,
+  parseCookies,
+  readAccount,
+  sameUsername,
+  sessionCookie,
+  sessionKey,
+  signSession,
+  verifyPassword,
+  verifySession,
+} from './account.js';
 export interface HttpDependencies {
   logger?: Logger;
   config: AppConfig;
@@ -123,6 +136,58 @@ export function createApp({
     return c.json({ error: failure.toJSON(c.get('operationId')) }, failure.status as 400);
   });
   app.get('/api/health', (c) => c.json({ ok: true }));
+  const loginLimiter = new LoginLimiter();
+  const clientAddress = (c: { req: { header: (name: string) => string | undefined } }) =>
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const cookieSecure = (c: { req: { header: (name: string) => string | undefined; url: string } }) => {
+    const forwarded = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    return forwarded ? forwarded === 'https' : new URL(c.req.url).protocol === 'https:';
+  };
+  app.get('/api/auth/session', async (c) => {
+    if (config.auth.mode !== 'password')
+      return c.json({ authenticated: true, mode: config.auth.mode });
+    const token = parseCookies(c.req.header('cookie') ?? null)[SESSION_COOKIE];
+    const session = verifySession(await sessionKey(config.dataDir), token);
+    if (!session.valid) throw new AppError('UNAUTHENTICATED', 'Login is required', 401);
+    const account = await readAccount(config.dataDir).catch(() => undefined);
+    return c.json({
+      authenticated: true,
+      username: account?.username,
+      expiresAt: session.expiresAt,
+    });
+  });
+  app.post('/api/auth/login', async (c) => {
+    if (config.auth.mode !== 'password')
+      throw new AppError('LOGIN_UNAVAILABLE', 'Password login is not enabled', 409);
+    const input = z
+      .object({ username: z.string().min(1).max(1024), password: z.string().min(1).max(1024) })
+      .strict()
+      .parse(await c.req.json());
+    const client = clientAddress(c);
+    const wait = loginLimiter.blocked(client);
+    if (wait) throw new AppError('TOO_MANY_ATTEMPTS', `尝试次数过多，请 ${wait} 秒后再试`, 429);
+    const account = await readAccount(config.dataDir);
+    if (!account)
+      throw new AppError(
+        'ACCOUNT_NOT_CONFIGURED',
+        '尚未设置登录账号，请先在服务器上运行 covro auth set',
+        503,
+      );
+    const usernameMatches = sameUsername(account, input.username);
+    const passwordMatches = await verifyPassword(account, input.password);
+    if (!usernameMatches || !passwordMatches) {
+      loginLimiter.fail(client);
+      throw new AppError('INVALID_CREDENTIALS', '用户名或密码错误', 401);
+    }
+    loginLimiter.reset(client);
+    const { token, expiresAt } = signSession(await sessionKey(config.dataDir));
+    c.header('Set-Cookie', sessionCookie(token, cookieSecure(c)));
+    return c.json({ authenticated: true, username: account.username, expiresAt });
+  });
+  app.post('/api/auth/logout', (c) => {
+    c.header('Set-Cookie', clearedSessionCookie(cookieSecure(c)));
+    return c.json({ authenticated: false });
+  });
   app.all('/preview/*', async (c, next) => {
     if (!preview)
       throw new AppError('PREVIEW_DISABLED', 'Development preview proxy is disabled', 403);

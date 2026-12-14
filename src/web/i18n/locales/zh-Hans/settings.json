@@ -37,6 +37,7 @@
   "import_updates_service_settings_only_export_includes_initial": "导入仅更新服务设置；导出包含文件中的项目初始配置，不包含页面注册项目、会话、数据库或登录凭据。",
   "network_and_access": "网络与访问",
   "local_tailscale_local": "本机 / Tailscale（local）",
+  "password_account": "用户名密码（password）",
   "local_mode_listens_only_on_loopback_addresses_use": "本机模式仅监听回环地址；公开互联网入口使用 Cloudflare Access。",
   "path_settings": "路径设置",
   "work_dir": "项目基础目录（workDir，可选）",

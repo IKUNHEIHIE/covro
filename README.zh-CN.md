@@ -69,6 +69,24 @@ Covro 在后台运行。用 `covro stop` 停止服务，用 `covro --help` 查�
 
 Covro 供单人使用，沿用你电脑上的 Codex 登录和配置。命令在电脑上执行，项目文件和凭据也留在那里。Codex 仍会向你配置的模型服务发送请求。
 
+<a id="账号密码登录"></a>
+
+## 🔐 账号密码登录（本 fork 新增）
+
+本仓库在 `auth` 中新增 `password` 模式：单账号用户名 + 密码，会话用签名 Cookie 维持。
+适合「公网反代 + 不想另建 Cloudflare Access」的场景。
+
+```json
+{ "auth": { "mode": "password" } }
+```
+
+```sh
+covro auth set --username admin
+covro auth status
+```
+
+细节与反向代理要求见 [账号密码登录](docs/password-auth.md)。
+
 ## 🔄 更新与备份
 
 在 macOS 或 Linux 上通过 npm 全局安装后，可在「设置 → 更新」里选择正式版、beta 或 dev。自动更新默认关闭。[Covro](docs/distribution.md) 和 [Codex CLI](docs/compatibility.md) 需要分别更新。

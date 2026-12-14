@@ -73,6 +73,7 @@ export const configSchema = z
     auth: z
       .discriminatedUnion('mode', [
         z.object({ mode: z.literal('local') }).strict(),
+        z.object({ mode: z.literal('password') }).strict(),
         z
           .object({
             mode: z.literal('cloudflare-access'),
@@ -130,8 +131,8 @@ export function parseFileConfig(value: unknown): GatewayConfig {
   const config = parsed.data;
   if (new Set(config.projects.map((p) => p.id)).size !== config.projects.length)
     throw new AppError('INVALID_CONFIG', 'Project IDs must be unique');
-  if (config.auth.mode === 'local' && !isLoopback(config.host))
-    throw new AppError('INVALID_CONFIG', 'Local mode requires a loopback host');
+  if (config.auth.mode !== 'cloudflare-access' && !isLoopback(config.host))
+    throw new AppError('INVALID_CONFIG', 'Local and password modes require a loopback host');
   if (config.developmentOrigins.some((o) => !isLoopback(new URL(o).hostname)))
     throw new AppError('INVALID_CONFIG', 'Development origins must be loopback');
   if (config.auth.mode === 'cloudflare-access') {

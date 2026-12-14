@@ -37,6 +37,7 @@
   "import_updates_service_settings_only_export_includes_initial": "インポートはサービス設定のみを更新します。エクスポートにはファイル内のプロジェクト初期設定が含まれますが、登録済みプロジェクト、セッション、データベース、ログイン情報は含まれません。",
   "network_and_access": "ネットワークとアクセス",
   "local_tailscale_local": "ローカル / Tailscale（local）",
+  "password_account": "ユーザー名とパスワード（password）",
   "local_mode_listens_only_on_loopback_addresses_use": "ローカルモードはループバックのみで待ち受けます。インターネット公開には Cloudflare Access を使用してください。",
   "path_settings": "パス設定",
   "work_dir": "プロジェクトの基準ディレクトリ（workDir、任意）",

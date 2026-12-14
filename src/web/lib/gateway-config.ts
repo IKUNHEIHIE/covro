@@ -231,7 +231,9 @@ export function formConfig(form: ConfigForm, saved: GatewayConfig): GatewayConfi
     auth:
       form.mode === 'local'
         ? { mode: 'local' }
-        : { mode: form.mode, issuer: form.issuer.trim(), audience: form.audience.trim() },
+        : form.mode === 'password'
+          ? { mode: 'password' }
+          : { mode: form.mode, issuer: form.issuer.trim(), audience: form.audience.trim() },
     codex: {
       binary: form.binary.trim(),
       ...(form.home.trim() ? { home: form.home.trim() } : {}),

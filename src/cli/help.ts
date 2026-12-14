@@ -14,6 +14,7 @@ const options = {
   '--allow-unverified-codex': ['', 'Allow the offered, unverified Codex version.'],
   '--confirm': ['ID', 'Apply the restore. ID must match BACKUP_ID.'],
   '--data-dir': ['DIR', 'Use the original data directory in place of config.'],
+  '--username': ['NAME', 'Account name for covro auth set (default: admin).'],
 } as const;
 
 type Option = keyof typeof options;
@@ -112,6 +113,20 @@ const root: Help = {
       commands: {
         install: { summary: 'Enable login startup and start the instance.' },
         uninstall: { summary: 'Disable login startup and stop the installed service.' },
+      },
+    },
+    auth: {
+      summary: 'Manage the single account used by auth.mode = "password".',
+      usage: '[set|status|remove] [options]',
+      options: ['--username'],
+      commands: {
+        set: {
+          summary: 'Set the username and password (prompts for the password).',
+          options: ['--username'],
+          note: 'Reads COVRO_AUTH_PASSWORD instead of prompting when set.',
+        },
+        status: { summary: 'Show whether an account is configured (default subcommand).' },
+        remove: { summary: 'Delete the stored account and session key.' },
       },
     },
     help: { summary: 'Show this help.' },

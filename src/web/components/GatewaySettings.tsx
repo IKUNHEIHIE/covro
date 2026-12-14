@@ -578,6 +578,9 @@ export function GatewaySettings({
                                   <SelectItem value="local">
                                     {t('settings:local_tailscale_local')}
                                   </SelectItem>
+                                  <SelectItem value="password">
+                                    {t('settings:password_account')}
+                                  </SelectItem>
                                   <SelectItem value="cloudflare-access">
                                     Cloudflare Access
                                   </SelectItem>

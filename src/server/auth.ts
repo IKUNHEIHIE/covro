@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { AppConfig } from './config.js';
 import { AppError } from '../shared/errors.js';
+import { parseCookies, sessionKey, SESSION_COOKIE, verifySession } from './account.js';
 export interface Identity {
   subject?: string;
   expiresAt?: number;
@@ -12,16 +13,30 @@ export function isAttachmentUpload(request: Request) {
     /^\/api\/attachments\/[0-9a-f-]{36}$/i.test(new URL(request.url).pathname)
   );
 }
+/** Password mode only guards the API and the WebSocket; the SPA shell must load to show the login form. */
+const passwordOpenPaths = new Set([
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/auth/session',
+  '/api/health',
+]);
+function passwordGuarded(path: string) {
+  if (passwordOpenPaths.has(path)) return false;
+  return path.startsWith('/api/') || path === '/api' || path === '/ws' || path.startsWith('/ws/');
+}
 export function createAuthenticator(
   config: AppConfig,
   testKey?: JWTVerifyGetKey | CryptoKey | Uint8Array,
 ) {
   const access = config.auth.mode === 'cloudflare-access' ? config.auth : undefined;
+  const password = config.auth.mode === 'password';
   const key = access
     ? (testKey ?? createRemoteJWKSet(new URL('/cdn-cgi/access/certs', access.issuer)))
     : undefined;
   const origins = new Set([...config.publicOrigin, ...config.developmentOrigins]);
   const hosts = new Set([...origins].map((value) => new URL(value).host));
+  let sessionSecret: Promise<Buffer> | undefined;
+  const secret = () => (sessionSecret ??= sessionKey(config.dataDir));
   return async function authenticate(request: Request, websocket = false): Promise<Identity> {
     // Host is checked in both modes; forwarded headers never grant identity.
     const host = request.headers.get('host') ?? new URL(request.url).host;
@@ -47,6 +62,15 @@ export function createAuthenticator(
       request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected
     )
       throw new AppError('INVALID_CONTENT_TYPE', 'Expected ' + expected, 415);
+    if (password) {
+      const path = new URL(request.url).pathname;
+      if (!passwordGuarded(path)) return {};
+      const token = parseCookies(request.headers.get('cookie'))[SESSION_COOKIE];
+      const session = verifySession(await secret(), token);
+      if (!session.valid)
+        throw new AppError('UNAUTHENTICATED', 'Login is required', 401);
+      return { subject: 'owner', expiresAt: session.expiresAt };
+    }
     if (!access || !key) return {};
     const token = request.headers.get('cf-access-jwt-assertion');
     if (!token) throw new AppError('UNAUTHENTICATED', 'Cloudflare Access login is required', 401);
