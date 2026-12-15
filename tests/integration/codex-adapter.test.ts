@@ -2,7 +2,7 @@ import type { ActionResolution } from '../../src/shared/types.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CodexAdapter,
   type AdapterEvent,
@@ -14,6 +14,11 @@ import type { ThreadItem } from '../../src/codex/generated/v2/ThreadItem.js';
 import type { SimulatorOptions } from '../fixtures/app-server.js';
 import { captureLogger } from '../fixtures/logging.js';
 import { withLogContext } from '../../src/logging/context.js';
+import { RpcTransport } from '../../src/codex/transport.js';
+import { ProjectRegistry } from '../../src/server/projects.js';
+import { GatewayService } from '../../src/server/service.js';
+import { databaseHarness } from './domain-db-helpers.js';
+import { deferred, operationId } from './domain-helpers.js';
 const adapters: CodexAdapter[] = [];
 const dirs: string[] = [];
 async function messages(dir: string): Promise<Record<string, unknown>[]> {
@@ -80,6 +85,135 @@ async function waitFor<T>(get: () => T | undefined): Promise<T> {
 }
 
 describe('verified protocol adapter with a real subprocess', () => {
+  it.each([false, true])(
+    'loads history and resumes while the provider catalog is pending (paginated: %s)',
+    async (paginated) => {
+      const { logger, records } = captureLogger();
+      const { adapter, requests, dir } = await fixture(
+        {
+          codexVersion: '0.177.4',
+          paginated,
+          threadModelProviders: ['old'],
+          history: { turns: 2, itemsPerTurn: 1, itemBytes: 12 },
+        },
+        5000,
+        { logger },
+      );
+      // Seed history without populating the display cache, as on a cold start.
+      const seed = vi
+        .spyOn(adapter, 'readDisplayCatalog')
+        .mockResolvedValueOnce({ provider: 'old', models: [] });
+      const { id } = await adapter.createThread(dir);
+      seed.mockRestore();
+      const db = databaseHarness();
+      const service = new GatewayService({
+        store: db.store,
+        codex: adapter,
+        logger,
+        projects: new ProjectRegistry([{ id: 'p', name: 'Project', path: dir }]),
+      });
+      const gate = deferred<void>();
+      const original = RpcTransport.prototype.request;
+      const rpc = vi.spyOn(RpcTransport.prototype, 'request').mockImplementation(async function (
+        this: RpcTransport,
+        ...args
+      ) {
+        const value = await original.apply(this, args);
+        if (args[0] === 'model/list') await gate.promise;
+        return value;
+      });
+      try {
+        const metadata = await service.getThreadMetadata(id);
+        expect(metadata.runtimeSettings?.modelCatalog).toEqual({ provider: 'old', models: [] });
+        const snapshot = await service.getThreadSnapshot(id);
+        expect(snapshot.data.turns).toHaveLength(2);
+        const updates: unknown[] = [];
+        const unsubscribe = await service.subscribe(
+          id,
+          snapshot.cursor,
+          (event) => updates.push(event),
+          true,
+          true,
+        );
+        const op = await service.resumeThread(id, { clientOperationId: operationId() });
+        expect(op.status).toBe('acknowledged');
+        expect(service.projection.get(id)?.runtimeSettings?.modelCatalog?.models).toEqual([]);
+        expect(
+          (await requests()).filter(
+            (call) => call.method === 'model/list' && call.params.modelProvider === 'old',
+          ),
+        ).toHaveLength(1);
+        gate.resolve();
+        await waitFor(() => service.projection.get(id)?.runtimeSettings?.modelCatalog?.models[0]);
+        expect(updates.at(-1)).toMatchObject({
+          kind: 'threadPatch',
+          payload: {
+            thread: {
+              runtimeSettings: {
+                modelCatalog: {
+                  provider: 'old',
+                  models: [{ id: 'simulated-model' }],
+                },
+              },
+            },
+          },
+        });
+        unsubscribe();
+        expect(records).toContainEqual(
+          expect.objectContaining({
+            event: 'codex.catalog_refresh_finished',
+            outcome: 'succeeded',
+            threadId: id,
+            durationMs: expect.any(Number),
+          }),
+        );
+      } finally {
+        gate.resolve();
+        rpc.mockRestore();
+        await service.shutdown();
+        db.close();
+      }
+    },
+  );
+  it('isolates display reads by provider and instance and retries failures after the cooldown', async () => {
+    const { logger, records } = captureLogger();
+    const { adapter, requests } = await fixture(
+      {
+        codexVersion: '0.177.4',
+        providerModelFailure: 'offline',
+      },
+      5000,
+      { logger },
+    );
+    const read = (provider: string) => adapter.readDisplayCatalog(provider);
+    const count = async (provider: string) =>
+      (await requests()).filter(
+        (call) => call.method === 'model/list' && call.params.modelProvider === provider,
+      ).length;
+    const [offline, online] = await Promise.all([read('offline'), read('online')]);
+    expect(offline.unavailable).toBe(true);
+    expect(online.models).toHaveLength(1);
+    expect(await read('offline')).toEqual(offline);
+    expect(await count('offline')).toBe(1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    try {
+      await read('offline');
+      expect(await count('offline')).toBe(2);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        event: 'codex.catalog_refresh_finished',
+        outcome: 'failed',
+        rpcCode: -32600,
+      }),
+    );
+    await adapter.stop();
+    await adapter.start();
+    await read('online');
+    expect(await count('online')).toBe(2);
+  });
   it('rechecks the session provider for media and never dispatches unsupported input', async () => {
     const { adapter, requests, dir } = await fixture({
       codexVersion: '0.177.4',

@@ -76,7 +76,6 @@ import type {
   ItemView,
   ThreadView,
   TurnView,
-  ModelInfo,
 } from '../shared/types.js';
 import type { ClientRequest } from './generated/ClientRequest.js';
 import type { ServerNotification } from './generated/ServerNotification.js';
@@ -285,6 +284,8 @@ function permissionPathLabel(path: FileSystemPath): string {
 }
 
 const CATALOG_WAIT_MS = 1500;
+const DISPLAY_CATALOG_TTL_MS = 60_000;
+type DisplayCatalog = NonNullable<RuntimeSettings['modelCatalog']>;
 
 export class CodexAdapter implements CodexClient {
   private readonly accountUsage = new AccountUsageReader({
@@ -453,6 +454,8 @@ export class CodexAdapter implements CodexClient {
     this.epoch = randomUUID();
     this.disabled.clear();
     this.archives.clear();
+    this.displayCatalogs.clear();
+    this.catalogInflight.clear();
     this.state = {
       ...this.state,
       codexEpoch: this.epoch,
@@ -756,63 +759,79 @@ export class CodexAdapter implements CodexClient {
       throw error;
     }
   }
-  /**
-   * One `model/list` round trip can wait 5 s when the provider catalog is slow, and a single
-   * thread read asks for it more than once. Share the in-flight request, keep the last good
-   * answer, and stop retrying for a minute after a timeout so history stays readable.
-   */
-  private catalogLast?: { provider: string; models: ModelInfo[] };
-  private catalogInflight = new Map<string, Promise<{ provider: string; models: ModelInfo[] }>>();
-  private catalogRetryAfter = 0;
+  // Model selection, media and live settings always recheck current provider policy.
   private async modelCatalog(provider: string) {
     const epoch = this.epoch;
-    const key = `${epoch}:${provider}`;
-    if (this.catalogRetryAfter > Date.now() && this.catalogLast?.provider === provider)
-      return { provider, models: this.catalogLast.models };
-    const pending = this.catalogInflight.get(key);
+    const models = await readModels((params) => this.call('model/list', params), provider);
+    if (epoch !== this.epoch)
+      throw new CodexError('CODEX_UNAVAILABLE', 'Codex changed while reading the model catalog');
+    return { provider, models };
+  }
+
+  private readonly displayCatalogs = new Map<string, { value: DisplayCatalog; until: number }>();
+  private readonly catalogInflight = new Map<string, Promise<DisplayCatalog>>();
+
+  private catalogSnapshot(provider: string): Pick<RuntimeSettings, 'modelCatalog'> {
+    if (this.state.codexVersion !== VERIFIED_ADAPTER_CODEX_VERSION) return {};
+    // An absent catalog would make the picker borrow the default provider's models.
+    return { modelCatalog: this.displayCatalogs.get(provider)?.value ?? { provider, models: [] } };
+  }
+
+  readDisplayCatalog(provider: string): Promise<DisplayCatalog> {
+    const cached = this.displayCatalogs.get(provider);
+    if (cached && Date.now() < cached.until) return Promise.resolve(cached.value);
+    const pending = this.catalogInflight.get(provider);
     if (pending) return pending;
-    const task = (async () => {
-      const models = await readModels((params) => this.call('model/list', params), provider);
-      if (epoch !== this.epoch)
-        throw new CodexError('CODEX_UNAVAILABLE', 'Codex changed while reading the model catalog');
-      return { provider, models };
-    })();
-    this.catalogInflight.set(key, task);
-    const timeout = Symbol('catalog-timeout');
-    let timer: NodeJS.Timeout | undefined;
-    const raced = await Promise.race([
-      task,
-      new Promise<typeof timeout>((resolve) => {
-        timer = setTimeout(() => resolve(timeout), CATALOG_WAIT_MS);
-        timer.unref?.();
-      }),
-    ]).finally(() => clearTimeout(timer));
-    if (raced === timeout) {
-      // The RPC keeps running; its result is still useful for later reads.
-      task
-        .then((value) => {
-          this.catalogLast = value;
-        })
-        .catch(() => undefined)
-        .finally(() => this.catalogInflight.delete(key));
-      this.catalogRetryAfter = Date.now() + 60_000;
-      if (this.catalogLast?.provider === provider)
-        return { provider, models: this.catalogLast.models };
-      return { provider, models: [] };
-    }
-    this.catalogInflight.delete(key);
-    this.catalogRetryAfter = 0;
-    this.catalogLast = raced;
-    return raced;
+    const epoch = this.epoch;
+    const start = Date.now();
+    const logger = this.logger.child({ ...logContext(), codexEpoch: epoch, jobId: randomUUID() });
+    logger.debug('codex.catalog_refresh_started');
+    const task = this.modelCatalog(provider)
+      .then(
+        (value): DisplayCatalog => {
+          logger.debug('codex.catalog_refresh_finished', {
+            outcome: 'succeeded',
+            durationMs: Date.now() - start,
+            count: value.models.length,
+          });
+          return value;
+        },
+        (error): DisplayCatalog => {
+          logger.warn('codex.catalog_refresh_finished', {
+            outcome: 'failed',
+            durationMs: Date.now() - start,
+            ...errorFields(error),
+          });
+          return { provider, models: [], unavailable: true };
+        },
+      )
+      .then((value) => {
+        if (this.epoch === epoch && this.ready)
+          this.displayCatalogs.set(provider, { value, until: Date.now() + DISPLAY_CATALOG_TTL_MS });
+        return value;
+      })
+      .finally(() => {
+        if (this.catalogInflight.get(provider) === task) this.catalogInflight.delete(provider);
+      });
+    this.catalogInflight.set(provider, task);
+    return task;
   }
 
   private async reportedCatalog(provider: string): Promise<Pick<RuntimeSettings, 'modelCatalog'>> {
     if (this.state.codexVersion !== VERIFIED_ADAPTER_CODEX_VERSION) return {};
+    // Non-history callers may wait briefly. Each caller has its own deadline, even when joining.
+    let timer: NodeJS.Timeout | undefined;
     try {
-      return { modelCatalog: await this.modelCatalog(provider) };
-    } catch {
-      // A failed optional read must neither hide history nor undo an acknowledged mutation.
-      return { modelCatalog: { provider, models: [], unavailable: true } };
+      const modelCatalog = await Promise.race([
+        this.readDisplayCatalog(provider),
+        new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => resolve(undefined), CATALOG_WAIT_MS);
+          timer.unref();
+        }),
+      ]);
+      return modelCatalog ? { modelCatalog } : this.catalogSnapshot(provider);
+    } finally {
+      clearTimeout(timer);
     }
   }
   private async settingsContext(cwd: string, id?: string): Promise<RuntimeSettings | undefined> {
@@ -970,7 +989,7 @@ export class CodexAdapter implements CodexClient {
       ...view,
       runtimeSettings: {
         ...view.runtimeSettings!,
-        ...(await this.reportedCatalog(thread.modelProvider)),
+        ...this.catalogSnapshot(thread.modelProvider),
       },
       archived: this.observeArchive(thread.id, archived, sequence),
     };
@@ -1657,7 +1676,10 @@ export class CodexAdapter implements CodexClient {
     );
   }
 
-  private async responseRuntimeSettings(result: ThreadStartResponse): Promise<RuntimeSettings> {
+  private async responseRuntimeSettings(
+    result: ThreadStartResponse,
+    deferCatalog = false,
+  ): Promise<RuntimeSettings> {
     const {
       thread,
       model,
@@ -1682,7 +1704,6 @@ export class CodexAdapter implements CodexClient {
     const previous = this.permissionState.get(result.thread.id);
     const settings: RuntimeSettings = {
       modelProvider: result.modelProvider,
-      ...(await this.reportedCatalog(result.modelProvider)),
       model: result.model ?? result.thread.model ?? null,
       ...reportedCollaborationMode(
         (result as ThreadStartResponse & CollaborationProvenance).collaborationMode,
@@ -1697,6 +1718,9 @@ export class CodexAdapter implements CodexClient {
         result.cwd,
       ),
       permissionCapabilities: await this.readPermissionCapabilities(result.thread.id),
+      ...(deferCatalog
+        ? this.catalogSnapshot(result.modelProvider)
+        : await this.reportedCatalog(result.modelProvider)),
       liveSettingsCapabilities: this.liveCapabilities.get(result.thread.id),
     };
     const latest = this.permissionState.get(result.thread.id);
@@ -1752,7 +1776,10 @@ export class CodexAdapter implements CodexClient {
       throw new CodexError('PROTOCOL_INCOMPATIBLE', 'Codex resumed a different thread', true);
     titles?.register(result);
     const view = await this.readThreadPage(result.thread.id, undefined, options);
-    return { ...view, runtimeSettings: await this.responseRuntimeSettings(result) };
+    return {
+      ...view,
+      runtimeSettings: await this.responseRuntimeSettings(result, options?.deferCatalog),
+    };
   }
   async forkThread(
     id: string,
@@ -2157,7 +2184,9 @@ export class CodexAdapter implements CodexClient {
         {
           this.rememberToolTurnSettings(event.params.threadId, event.params.threadSettings);
           const provider = event.params.threadSettings.modelProvider;
-          const catalog = this.permissionState.get(event.params.threadId)?.modelCatalog;
+          const catalog =
+            (provider && this.displayCatalogs.get(provider)?.value) ||
+            this.permissionState.get(event.params.threadId)?.modelCatalog;
           const observed: RuntimeSettings = {
             modelProvider: provider,
             modelCatalog:

@@ -1500,6 +1500,7 @@ export class GatewayService {
     this.workspaces.assertOwnership(thread.projectId, thread.cwd, thread.id);
     await this.refreshGoal(thread);
     this.workspaces.assertOwnership(thread.projectId, thread.cwd, thread.id);
+    void this.refreshThreadCatalog(thread);
     return thread;
   }
 
@@ -2101,15 +2102,17 @@ export class GatewayService {
           try {
             const resumed = await this.codex.resumeThread(threadId, ownership.cwd, input.settings, {
               deferOutput: true,
+              deferCatalog: true,
             });
             if (this.codex.epoch !== epoch || !this.codex.ready)
               throw new Error('恢复请求已发送，但 Codex 实例已变化，请核对提交');
-            this.projection.thread(
+            const restored = this.projection.thread(
               this.normalize(resumed, thread.projectId, true),
               this.projection.revision(threadId) !== revision,
               (this.runtimeSettingsUpdates.get(threadId) ?? 0) > settingsSequence,
             );
             this.publishThread(threadId);
+            void this.refreshThreadCatalog(restored);
           } catch (error) {
             if (
               this.codex.epoch === epoch &&
@@ -4431,6 +4434,41 @@ export class GatewayService {
     thread.title = title;
     this.projection.touch(threadId);
     this.publishThread(threadId);
+  }
+
+  // Start only after the authorized history is in the projection. A late catalog must never
+  // replace newer live settings or count as a thread/settings/updated notification.
+  private async refreshThreadCatalog(thread: ThreadView): Promise<void> {
+    const provider = thread.runtimeSettings?.modelCatalog?.provider;
+    if (!provider || !this.codex.ready || !this.codex.readDisplayCatalog) return;
+    const epoch = this.codex.epoch;
+    try {
+      const catalog = await withLogContext({ threadId: thread.id }, () =>
+        this.codex.readDisplayCatalog!(provider),
+      );
+      const current = this.projection.get(thread.id);
+      const settings = current?.runtimeSettings;
+      if (
+        !this.accepting ||
+        !this.codex.ready ||
+        this.codex.epoch !== epoch ||
+        current !== thread ||
+        settings?.modelProvider !== provider ||
+        catalog.provider !== provider ||
+        settings.modelCatalog === catalog ||
+        JSON.stringify(settings.modelCatalog) === JSON.stringify(catalog)
+      )
+        return;
+      this.workspaces.assertOwnership(thread.projectId, thread.cwd, thread.id);
+      thread.runtimeSettings = { ...settings, modelCatalog: catalog };
+      this.publishThread(thread.id);
+    } catch (error) {
+      this.logger.warn('thread.catalog_update_failed', {
+        threadId: thread.id,
+        codexEpoch: epoch,
+        ...errorFields(error),
+      });
+    }
   }
 
   private async refreshThreadMetadata(threadId: string): Promise<void> {

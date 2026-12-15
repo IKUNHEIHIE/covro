@@ -63,6 +63,7 @@ export type CodexEvent =
   | { type: 'runtime'; diagnostics: CodexDiagnostics };
 export interface HistoryReadOptions {
   deferOutput?: boolean;
+  deferCatalog?: boolean;
 }
 
 export interface ForkHistoryOptions extends HistoryReadOptions {
@@ -154,6 +155,7 @@ export interface CodexClient {
   readThreadTurnItems?(id: string, turnId: string): Promise<ItemView[]>;
   loadedThreadActivity?(): Promise<ReadonlySet<ThreadView['status']>>;
   readThreadMetadata(id: string): Promise<ThreadView>;
+  readDisplayCatalog?(provider: string): Promise<NonNullable<RuntimeSettings['modelCatalog']>>;
   createThread(cwd: string, settings?: Settings): Promise<ThreadView>;
   forkThread(
     id: string,

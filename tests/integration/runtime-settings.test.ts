@@ -80,6 +80,43 @@ it('invalidates a provider catalog on reset without borrowing the default provid
   });
 });
 
+it.each(['settings', 'provider', 'restart'])(
+  'handles a late catalog after a %s change',
+  async (change) => {
+    const ctx = harness();
+    resources.push(ctx);
+    const source = threadView('stored', ctx.project);
+    const pending = deferred<NonNullable<RuntimeSettings['modelCatalog']>>();
+    Object.assign(ctx.codex, { readDisplayCatalog: () => pending.promise });
+    source.runtimeSettings = {
+      model: 'first',
+      reasoningEffort: 'low',
+      modelProvider: 'old',
+      modelCatalog: { provider: 'old', models: [] },
+    };
+    ctx.codex.threads.set(source.id, source);
+    await ctx.service.getThreadSnapshot(source.id);
+    const provider = change === 'provider' ? 'new' : 'old';
+    const settings = {
+      model: 'second',
+      reasoningEffort: 'high',
+      modelProvider: provider,
+      modelCatalog: { provider, models: [] },
+    };
+    if (change === 'restart') ctx.codex.reset();
+    ctx.codex.emit({ type: 'threadSettings', threadId: source.id, settings });
+    pending.resolve({ provider: 'old', models: [], unavailable: true });
+    await pending.promise;
+    expect(ctx.service.projection.get(source.id)?.runtimeSettings).toEqual({
+      ...settings,
+      modelCatalog:
+        change === 'settings'
+          ? { ...settings.modelCatalog, unavailable: true }
+          : settings.modelCatalog,
+    });
+  },
+);
+
 const confirmedSettings: RuntimeSettings = {
   model: 'model-a',
   reasoningEffort: 'ultra',
