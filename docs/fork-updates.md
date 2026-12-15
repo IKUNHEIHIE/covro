@@ -48,3 +48,22 @@ covro update
 自动更新默认关闭；开启后它同样只认本仓库的 release。
 注意升级会替换 `/www/node-global/lib/node_modules/@covro/covro`，
 账号数据和 `/www/covro` 下的配置不受影响。
+
+## 服务器上的实测限制（本机）
+
+`covro update` 能读到本仓库的版本、下载并安装候选包，但**激活阶段会中断**：
+更新器关闭实例后由 systemd 重新拉起时，交接标识（`launch-<id>.json`）没有随
+`COVRO_RESTART_ID` 传回，运行记录停在 `stopping`，之前的版本还会在启动时崩溃。
+
+本 fork 已做两处加固：
+
+1. `update.initialize_failed` 只记录并隔离坏记录，**不再阻止网关启动**；
+2. 提供 `scripts/server-update.sh`：读取 `registry/tags/latest`、安装对应 release
+   附件并重启 systemd 单元，实测可用。
+
+```sh
+/www/covro/update.sh --check   # 只看版本
+/www/covro/update.sh           # 升级并重启
+```
+
+所以当前部署的更新路径是：**版本检查走 fork release，安装走 server-update.sh**。
