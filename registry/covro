@@ -1,5 +1,21 @@
 {
   "name": "@covro/covro",
-  "versions": {},
-  "dist-tags": {}
+  "versions": {
+    "0.24.1-ikun.2": {
+      "name": "@covro/covro",
+      "version": "0.24.1-ikun.2",
+      "covroCommit": "fc1b8d76541bf0ba9389a21f0e0eedfc12da32f4",
+      "covroCodex": {
+        "recommended": "0.177.4",
+        "verified": [
+          "0.177.4"
+        ],
+        "unsupported": []
+      },
+      "covroChannel": "stable"
+    }
+  },
+  "dist-tags": {
+    "latest": "0.24.1-ikun.2"
+  }
 }

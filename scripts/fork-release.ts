@@ -8,7 +8,7 @@
  * installs `covro-<version>.tgz` from the matching GitHub release. Nothing is published to npm.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +95,11 @@ try {
     covroChannel: channel === 'latest' ? 'stable' : channel,
   });
   run('npm', ['pack', '--pack-destination', dist, '--silent']);
+  // npm names scoped packages `covro-covro-<version>.tgz`; release assets use the short name.
+  const packed = readdirSync(dist).find((name) => name.endsWith('.tgz'));
+  if (!packed) throw new Error('npm pack 未生成压缩包');
   tarball = join(dist, `covro-${version}.tgz`);
+  renameSync(join(dist, packed), tarball);
 } finally {
   writeFileSync(join(root, 'package.json'), originalPackage);
 }
