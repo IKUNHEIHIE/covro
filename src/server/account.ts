@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 export const SESSION_COOKIE = 'covro_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_VERSION = 1;
-const DEFAULT_SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 } as const;
+const DEFAULT_SCRYPT = { N: 65536, r: 8, p: 1, keylen: 64 } as const;
 const USERNAME_MAX = 64;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 1024;
@@ -38,10 +38,16 @@ export interface AccountStatus {
 export const accountPath = (dataDir: string) => join(dataDir, 'auth.json');
 export const sessionKeyPath = (dataDir: string) => join(dataDir, 'session.key');
 
+// Node defaults to a 32 MiB cap, which is below 128 * N * r for the parameters above.
+const SCRYPT_MAXMEM = 192 * 1024 * 1024;
 const scrypt = (password: string, salt: Buffer, keylen: number, options: ScryptOptions) =>
   new Promise<Buffer>((resolve, reject) =>
-    scryptCallback(password.normalize('NFKC'), salt, keylen, options, (error, derived) =>
-      error ? reject(error) : resolve(derived),
+    scryptCallback(
+      password.normalize('NFKC'),
+      salt,
+      keylen,
+      { maxmem: SCRYPT_MAXMEM, ...options },
+      (error, derived) => (error ? reject(error) : resolve(derived)),
     ),
   );
 

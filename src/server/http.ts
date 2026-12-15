@@ -137,8 +137,13 @@ export function createApp({
   });
   app.get('/api/health', (c) => c.json({ ok: true }));
   const loginLimiter = new LoginLimiter();
-  const clientAddress = (c: { req: { header: (name: string) => string | undefined } }) =>
-    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const clientAddress = (c: { req: { header: (name: string) => string | undefined } }) => {
+    const real = c.req.header('x-real-ip')?.trim();
+    if (real) return real;
+    // nginx appends the peer address after any client-supplied hops; the last entry is ours.
+    const forwarded = c.req.header('x-forwarded-for')?.split(',').map((part) => part.trim());
+    return forwarded?.at(-1) || 'local';
+  };
   const cookieSecure = (c: { req: { header: (name: string) => string | undefined; url: string } }) => {
     const forwarded = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
     return forwarded ? forwarded === 'https' : new URL(c.req.url).protocol === 'https:';
@@ -188,6 +193,10 @@ export function createApp({
     c.header('Set-Cookie', clearedSessionCookie(cookieSecure(c)));
     return c.json({ authenticated: false });
   });
+  app.use('*', async (c, next) => {
+    c.set('identity', await authenticate(c.req.raw, c.req.path === '/ws'));
+    await next();
+  });
   app.all('/preview/*', async (c, next) => {
     if (!preview)
       throw new AppError('PREVIEW_DISABLED', 'Development preview proxy is disabled', 403);
@@ -196,10 +205,6 @@ export function createApp({
       return upgradeWebSocket(() => events)(c, next);
     }
     return preview.handle(c.req.raw);
-  });
-  app.use('*', async (c, next) => {
-    c.set('identity', await authenticate(c.req.raw, c.req.path === '/ws'));
-    await next();
   });
   app.use('/api/*', (c, next) => {
     if (isAttachmentUpload(c.req.raw)) return next();
