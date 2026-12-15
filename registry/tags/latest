@@ -1,7 +1,7 @@
 {
   "name": "@covro/covro",
-  "version": "0.24.7-ikun.1",
-  "covroCommit": "0820c7da636a12e84640dfca0e02cb57bdd18a8d",
+  "version": "0.24.8-ikun.1",
+  "covroCommit": "04bf16e5ceba76ff13ad45d32f73f8a67d9bbcfe",
   "covroCodex": {
     "recommended": "0.177.4",
     "verified": [
