@@ -25,6 +25,33 @@ export const codexEnvironment = (home?: string): NodeJS.ProcessEnv => ({
   ...process.env,
   ...(home === undefined ? {} : { CODEX_HOME: home }),
 });
+/**
+ * Only launch-relevant variables participate in the identity digest. Service managers add
+ * per-start bookkeeping (and this fork is also started by hand), which must not look like
+ * a changed Codex launch environment.
+ */
+const trackedEnvironment = new Set([
+  'PATH',
+  'HOME',
+  'SHELL',
+  'LANG',
+  'TMPDIR',
+  'TZ',
+  'CODEX_HOME',
+  'COVRO_HOME',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+]);
+export function trackedCodexEnvironment(env: NodeJS.ProcessEnv) {
+  return Object.entries(env)
+    .filter(
+      ([key, value]) =>
+        value !== undefined &&
+        !transient.has(key) &&
+        (trackedEnvironment.has(key) || key.startsWith('LC_')),
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+}
 /** The originator may contain spaces or slashes; the build version follows the complete name. */
 export function codexServerVersion(
   userAgent: string,
@@ -90,22 +117,19 @@ export async function probeCodexIdentity(
     cwd,
     // Environment values can contain credentials. Only a digest crosses the control socket.
     environment: createHash('sha256')
-      .update(
-        JSON.stringify(
-          Object.entries(env)
-            .filter(([key, value]) => value !== undefined && !transient.has(key))
-            .sort(([a], [b]) => a.localeCompare(b)),
-        ),
-      )
+      .update(JSON.stringify(trackedCodexEnvironment(env)))
       .digest('hex'),
   };
 }
 export function assertCodexIdentity(actual: CodexIdentity | undefined, expected: CodexIdentity) {
-  if (
-    !actual ||
-    Object.keys(expected).some(
-      (key) => actual[key as keyof CodexIdentity] !== expected[key as keyof CodexIdentity],
-    )
-  )
-    throw new Error('Codex 启动来源、环境或版本已变化，请重新检查更新');
+  // Field names only: values may contain launch paths that are not safe to echo everywhere.
+  const changed = actual
+    ? Object.keys(expected).filter(
+        (key) => actual[key as keyof CodexIdentity] !== expected[key as keyof CodexIdentity],
+      )
+    : Object.keys(expected);
+  if (!actual || changed.length)
+    throw new Error(
+      `Codex 启动来源、环境或版本已变化，请重新检查更新（字段：${changed.join('、') || 'unknown'}）`,
+    );
 }
