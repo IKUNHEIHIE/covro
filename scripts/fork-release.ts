@@ -8,7 +8,16 @@
  * installs `covro-<version>.tgz` from the matching GitHub release. Nothing is published to npm.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +95,18 @@ if (run('git', ['status', '--porcelain', '--', 'src', 'package.json']))
   throw new Error('工作区有未提交的改动，请先提交再发布');
 
 console.log(`发布 ${tag}（commit ${commit.slice(0, 7)}，渠道 ${channel}）`);
+
+// The web bundle embeds its version and reloads whenever it disagrees with the server, so a
+// build made before a version bump would ship a self-reloading page. Refuse that build.
+const bundleDirectory = join(root, 'dist/web/assets');
+const bundleVersion = existsSync(bundleDirectory)
+  ? readdirSync(bundleDirectory)
+      .filter((name) => name.endsWith('.js'))
+      .map((name) => readFileSync(join(bundleDirectory, name), 'utf8'))
+      .find((text) => /0\.\d+\.\d+-[a-z]+\.[0-9]+/.test(text))
+  : undefined;
+if (!bundleVersion?.includes(version))
+  throw new Error(`dist 未包含版本 ${version}，请先运行 pnpm build 再发布`);
 
 // The installed package must expose its own commit so the updater can bind release identity.
 const originalPackage = readFileSync(join(root, 'package.json'), 'utf8');

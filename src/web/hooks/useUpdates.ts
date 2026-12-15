@@ -12,6 +12,21 @@ import { HttpError, request } from '../lib/api';
 import { reloadForUpgrade } from '../lib/upgrade-reload';
 
 const settingsPath = '/api/updates/settings';
+const upgradeAttemptKey = 'covro.upgrade-attempt';
+
+/**
+ * A bundle whose embedded version never matches the served one (stale asset, CDN copy, or a
+ * build made before the version bump) would otherwise reload forever. Attempt once per target.
+ */
+function alreadyReloadedTo(version: string) {
+  try {
+    if (sessionStorage.getItem(upgradeAttemptKey) === version) return true;
+    sessionStorage.setItem(upgradeAttemptKey, version);
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 export function useUpdates() {
   const [status, setStatus] = useState<UpdateStatus>();
@@ -34,11 +49,18 @@ export function useUpdates() {
     setStatus(next);
     setError(undefined);
     const builtVersion = import.meta.env.VITE_COVRO_VERSION as string | undefined;
-    if (
+    const stale =
       !import.meta.env.DEV &&
-      builtVersion &&
+      Boolean(builtVersion) &&
       next.version !== 'unknown' &&
-      next.version !== builtVersion &&
+      next.version !== builtVersion;
+    if (stale && alreadyReloadedTo(next.version)) {
+      // Reloading again would loop: the served page still carries the old bundle.
+      setReloadError(t('updates:draft_backup_failed_page_reload_postponed'));
+      return;
+    }
+    if (
+      stale &&
       !reloading.current &&
       (!next.run ||
         next.run.committed ||
