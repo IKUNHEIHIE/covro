@@ -122,3 +122,11 @@ it('keeps real anchors for supported previews and web links, never for a path-on
   expect(html).toContain('href="https://example.com/result.zip"');
   expect(html).not.toMatch(/href="(?:javascript:|file:|result.foo)/);
 });
+
+it('maps Codex sandbox links onto the same host path', () => {
+  expect(localImagePath('sandbox:/mnt/data/preview.png', true)).toBe('/mnt/data/preview.png');
+  expect(localImagePath('sandbox://mnt/data/preview.png', true)).toBe('/mnt/data/preview.png');
+  expect(localPreviewPath('sandbox:/mnt/data/notes.md')).toBe('/mnt/data/notes.md');
+  // Only the sandbox scheme is rewritten; other schemes stay unsupported.
+  expect(localPreviewPath('http://example.com/a.png')).toBeUndefined();
+});

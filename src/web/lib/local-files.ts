@@ -9,7 +9,15 @@ const unsafePath = (value: string) =>
   );
 
 /** A server filesystem path, never a browser URL or an authorization decision. */
-export function localFilePath(destination: string, allowDrive = false): string | undefined {
+/** Codex CLI links sandbox files as `sandbox:/abs/path`; the host path is the same absolute path. */
+function withoutSandboxScheme(destination: string) {
+  if (/^sandbox:\/\//i.test(destination)) return destination.slice('sandbox:'.length + 1);
+  if (/^sandbox:/i.test(destination)) return destination.slice('sandbox:'.length);
+  return destination;
+}
+
+export function localFilePath(input: string, allowDrive = false): string | undefined {
+  const destination = withoutSandboxScheme(input);
   const invalidScheme = (value: string) =>
     scheme.test(value) && !(allowDrive && drivePath.test(value));
   if (!destination || destination !== destination.trim() || unsafePath(destination))
@@ -56,7 +64,8 @@ const sitePath =
   /^\/(?:(?:api|assets|preview|mcp|ws|cdn-cgi)(?:\/|$)|(?:index\.html|covro\.svg|favicon\.ico)$)/i;
 
 /** Identify local paths independently of whether their contents can be previewed. */
-export function localLinkPath(destination: string): string | undefined {
+export function localLinkPath(input: string): string | undefined {
+  const destination = withoutSandboxScheme(input);
   // Strip Codex's line/column before the scheme check (e.g. README.md:12:3).
   const target = destination.split(/[?#]/, 1)[0]!.replace(/:\d+(?::\d+)?$/, '');
   const path = localFilePath(target, true);
