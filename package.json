@@ -1,6 +1,6 @@
 {
   "name": "@covro/covro",
-  "version": "0.24.1-ikun.2",
+  "version": "0.24.2-ikun.1",
   "description": "A self-hosted browser workspace for your local Codex",
   "bin": {
     "covro": "bin/covro.mjs"
