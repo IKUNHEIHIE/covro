@@ -8,7 +8,7 @@ import type { GithubQueryFailure, GithubQueryMethod } from '../shared/github-que
 import { validVersion } from '../shared/versions.js';
 
 const exec = promisify(execFile);
-const repository = 'repos/yuzheng14/covro';
+const repository = 'repos/IKUNHEIHIE/covro';
 const accept = 'application/vnd.github+json';
 const timeout = 10_000;
 const maxBody = 1024 * 1024;

@@ -7,13 +7,15 @@ import process from 'node:process';
 
 const metadata = process.env.COVRO_TEST_RELEASE_METADATA;
 if (!metadata) throw new Error('Expected isolated runtime fixture metadata');
+const source = 'https://raw.githubusercontent.com/IKUNHEIHIE/covro/main/registry/';
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (url, options) => {
-  if (!String(url).startsWith('https://registry.npmjs.org/')) return originalFetch(url, options);
+  if (!String(url).startsWith(source)) return originalFetch(url, options);
   const publication = JSON.parse(readFileSync(metadata, 'utf8'));
+  // History has no channel segment; tag lookups end with latest/beta/dev.
   const tag = String(url).split('/').at(-1);
   const release = publication.versions
-    ? tag === encodeURIComponent(publication.name)
+    ? tag === 'covro'
       ? publication
       : publication.versions[publication['dist-tags'][tag]]
     : tag === (publication.version.includes('-dev.') ? 'dev' : 'latest')

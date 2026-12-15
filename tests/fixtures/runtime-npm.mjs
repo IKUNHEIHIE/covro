@@ -18,14 +18,19 @@ else if (args[0] === 'install') {
     preserveSymlinks: true,
   });
   const publication = JSON.parse(await readFile(metadata, 'utf8'));
+  // The fork installs a release tarball rather than a registry version selector.
+  const spec = args.at(-1);
+  const selected = /\/covro-([^/]+)\.tgz$/.exec(spec)?.[1];
   const release = publication.versions
-    ? publication.versions[args.at(-1).split('@').at(-1)]
-    : publication;
-  if (!release || args.at(-1) !== `${release.name}@${release.version}`)
-    throw new Error('Unexpected isolated npm package selector');
+    ? publication.versions[selected]
+    : spec.endsWith(`/covro-${publication.version}.tgz`)
+      ? publication
+      : undefined;
+  if (!release || selected !== release.version)
+    throw new Error('Unexpected isolated release selector');
   await writeFile(join(staged, 'package.json'), JSON.stringify(release));
   await writeFile(metadata + '.npm.json', JSON.stringify({ node: process.execPath, args }));
-  await appendFile(metadata + '.installs', args.at(-1) + '\n');
+  await appendFile(metadata + '.installs', `${release.name}@${release.version}\n`);
   const after = await readFile(metadata + '.after-install').catch(() => undefined);
   if (after) await writeFile(metadata, after);
 } else throw new Error('Unexpected fixture npm command');

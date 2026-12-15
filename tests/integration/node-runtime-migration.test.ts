@@ -1,4 +1,5 @@
 import { spawn, execFile } from 'node:child_process';
+import { tarballUrl } from '../../src/updates/registry.js';
 import { promisify } from 'node:util';
 import { once } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
@@ -428,7 +429,7 @@ it('uses the selected preinstalled Covro parser and blocks a staged parser that 
   await expect
     .poll(async () => (await f.cli('update', 'status')).run?.phase, { timeout: 30_000 })
     .toBe('failed');
-  expect(await readFile(f.releaseMetadata + '.npm.json', 'utf8')).toContain('@covro/covro@99.0.0');
+  expect(await readFile(f.releaseMetadata + '.npm.json', 'utf8')).toContain('covro-99.0.0.tgz');
   expect(await f.cli('status')).toMatchObject({
     pid: before.pid,
     version: '0.8.1-dev.5',
@@ -510,7 +511,7 @@ it('stages a newer release with the target Node/npm and activates its global ins
     args: string[];
   };
   expect(installedBy.node).toBe(f.nodes[1]);
-  expect(installedBy.args).toContain('@covro/covro@' + targetVersion);
+  expect(installedBy.args.at(-1)).toBe(tarballUrl(targetVersion));
   expect(installedBy.args).toContain('--prefix');
   expect((await f.cli('update', 'status')).run?.runtime?.target.npm).toBe(npm);
   expect(JSON.parse(await readFile(join(f.roots[0]!, 'package.json'), 'utf8')).version).toBe(
@@ -755,7 +756,7 @@ it.each(['success', 'rollback'] as const)(
     const installedBy = JSON.parse(await readFile(f.releaseMetadata + '.npm.json', 'utf8')) as {
       args: string[];
     };
-    expect(installedBy.args.at(-1)).toBe('@covro/covro@99.0.0-dev.5');
+    expect(installedBy.args.at(-1)).toBe(tarballUrl('99.0.0-dev.5'));
     expect(
       (await readFile(f.releaseMetadata + '.installs', 'utf8')).trim().split('\n'),
     ).toHaveLength(1);

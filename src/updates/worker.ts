@@ -29,7 +29,7 @@ import { startBackground, stopBackground } from '../cli/background.js';
 import { copyDurable, readJson, saveJson } from './files.js';
 import { confirmAutomaticFreeze, waitForAutomaticPlan } from './plan.js';
 import { activateUpdate, transactionPaths } from './transaction.js';
-import { inspectInstallation, registry } from './registry.js';
+import { inspectInstallation, tarballUrl } from './registry.js';
 import {
   assertRuntime,
   resolveRuntimeTarget,
@@ -366,9 +366,9 @@ async function workerCore(directory: string, logger: Logger) {
           '--omit=dev',
           '--no-audit',
           '--no-fund',
-          `--registry=${registry}`,
+          '--registry=https://registry.npmjs.org',
           '--allow-scripts=better-sqlite3',
-          `${npmPackageName}@${record.target}`,
+          tarballUrl(record.target),
         ],
         { env, timeout: 10 * 60_000, maxBuffer: 2 * 1024 * 1024 },
       );

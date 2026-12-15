@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createReleaseNotesLookup } from '../../src/updates/release-notes.js';
+import { updateRepository } from '../../src/shared/package.js';
 import { releaseNotesUrl } from '../../src/shared/release-notes.js';
 
 afterEach(() => {
@@ -27,7 +28,7 @@ it.each(['0.4.0', '0.4.0-beta.2', '0.4.0-dev.9', '0.4.0+build.1'])(
       url: releaseNotesUrl(version),
     });
     expect(fetcher).toHaveBeenCalledExactlyOnceWith(
-      `https://api.github.com/repos/yuzheng14/covro/releases/tags/${encodeURIComponent(`v${version}`)}`,
+      `https://api.github.com/repos/${updateRepository}/releases/tags/${encodeURIComponent(`v${version}`)}`,
       expect.objectContaining({ signal: expect.any(AbortSignal), redirect: 'error' }),
     );
   },
@@ -53,7 +54,7 @@ it('deduplicates requests, caches by version, expires entries and lets retry byp
 it('accepts GitHub links with unescaped build metadata for the exact tag', async () => {
   upstream({
     ...release('0.4.0+build.1'),
-    html_url: 'https://github.com/yuzheng14/covro/releases/tag/v0.4.0+build.1',
+    html_url: `https://github.com/${updateRepository}/releases/tag/v0.4.0+build.1`,
   });
   expect(await createReleaseNotesLookup()('0.4.0+build.1')).toMatchObject({ state: 'available' });
 });

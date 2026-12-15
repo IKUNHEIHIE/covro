@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createGithubQuery } from '../../src/server/github-query.js';
+import { updateRepository } from '../../src/shared/package.js';
 import { releaseNotesUrl } from '../../src/shared/release-notes.js';
 import { createGithubQuerySettings } from '../../src/updates/github-query-settings.js';
 
@@ -106,7 +107,7 @@ it.skipIf(process.platform === 'win32')(
         '--header',
         'Accept: application/vnd.github+json',
         '--',
-        'repos/yuzheng14/covro/releases/tags/v0.4.0%2Bbuild.1',
+        `repos/${updateRepository}/releases/tags/v0.4.0%2Bbuild.1`,
       ],
       noninteractive: '1',
       noUpdate: '1',

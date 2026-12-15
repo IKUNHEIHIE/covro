@@ -9,7 +9,15 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { ReleaseChannel } from '../shared/updates.js';
 
-export const registry = 'https://registry.npmjs.org';
+/**
+ * This fork resolves update metadata from its own repository instead of the upstream npm package.
+ * `registry/covro` lists published versions; `registry/tags/<channel>` points at the newest one.
+ * Tarballs live in GitHub releases, so npm never needs to resolve the package itself.
+ */
+export const registry = 'https://raw.githubusercontent.com/IKUNHEIHIE/covro/main/registry';
+export function tarballUrl(version: string) {
+  return `https://github.com/IKUNHEIHIE/covro/releases/download/v${version}/covro-${version}.tgz`;
+}
 export const npmTags: Record<ReleaseChannel, string> = {
   stable: 'latest',
   beta: 'beta',
@@ -31,11 +39,14 @@ export function releaseChannel(version: string): ReleaseChannel | undefined {
   if (!core.includes('-')) return 'stable';
   if (/^\d+\.\d+\.\d+-dev\.\d+$/.test(core)) return 'dev';
   if (/^\d+\.\d+\.\d+-beta\.\d+$/.test(core)) return 'beta';
+  // Fork builds use `-ikun.N` and ship on the stable channel.
+  if (/^\d+\.\d+\.\d+-ikun\.\d+$/.test(core)) return 'stable';
 }
 
 export function packageMetadataUrl(selector?: string) {
-  const url = `${registry}/${encodeURIComponent(npmPackageName)}`;
-  return selector === undefined ? url : `${url}/${encodeURIComponent(selector)}`;
+  return selector === undefined
+    ? `${registry}/covro`
+    : `${registry}/tags/${encodeURIComponent(selector)}`;
 }
 async function lookupTag(channel: ReleaseChannel, signal?: AbortSignal) {
   const response = await fetch(packageMetadataUrl(npmTags[channel]), {

@@ -82,7 +82,7 @@ async function fixture(
     const tag = String(url).split('/').at(-1)!;
     if (publications) {
       if (tag === 'dev') return Response.json(publications.versions[publications['dist-tags'].dev]);
-      if (tag === encodeURIComponent(publications.name)) return Response.json(publications);
+      if (tag === registry.packageMetadataUrl().split('/').at(-1)) return Response.json(publications);
       return new Response('', { status: 404 });
     }
     const version = tags[tag] ?? 404;

@@ -1,6 +1,6 @@
 # Covro 安装与运行
 
-Covro 通过 npm 分发已构建的前后端与数据库迁移，用户使用现有 Node.js 24.19.x 和已登录的 Codex。npm 包名为 `@covro/covro`，命令为 `covro`。
+Covro 通过 npm 分发已构建的前后端与数据库迁移，用户使用现有 Node.js 24.19.x 或 26.x 和已登录的 Codex。npm 包名为 `@covro/covro`，命令为 `covro`。
 
 ```sh
 npm install -g @covro/covro

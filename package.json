@@ -1,6 +1,6 @@
 {
   "name": "@covro/covro",
-  "version": "0.24.1-ikun.1",
+  "version": "0.24.1-ikun.2",
   "description": "A self-hosted browser workspace for your local Codex",
   "bin": {
     "covro": "bin/covro.mjs"
@@ -20,7 +20,7 @@
   "type": "module",
   "packageManager": "pnpm@12.11.2",
   "engines": {
-    "node": ">=24.19.0 <25"
+    "node": ">=24.19.0 <27"
   },
   "scripts": {
     "dev": "concurrently -k -n api,web 'node --import tsx --watch src/server/main.ts --config config.local.json --dev' 'vite'",
@@ -36,7 +36,8 @@
     "db:migrate": "node --import tsx scripts/migrate.ts",
     "codex:generate": "node --import tsx scripts/generate-codex.ts",
     "test:live": "node --import tsx scripts/live-smoke.ts",
-    "compat:sync": "node --import tsx scripts/sync-compatibility.ts"
+    "compat:sync": "node --import tsx scripts/sync-compatibility.ts",
+    "release:fork": "node --import tsx scripts/fork-release.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.4",

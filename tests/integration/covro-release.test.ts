@@ -1,3 +1,4 @@
+import { packageMetadataUrl } from '../../src/updates/registry.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { compareVersions } from '../../src/shared/versions.js';
 import { npmPackageName } from '../../src/shared/package.js';
@@ -169,7 +170,7 @@ it('reads the scoped package history, not just the current tag', async () => {
   vi.stubGlobal('fetch', request);
   expect(await readPackageRegistry()).toEqual(registry);
   expect(request).toHaveBeenCalledWith(
-    'https://registry.npmjs.org/%40covro%2Fcovro',
+    packageMetadataUrl(),
     expect.objectContaining({
       headers: { accept: 'application/json', 'cache-control': 'no-cache' },
     }),

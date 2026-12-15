@@ -148,10 +148,10 @@ export async function resolveRuntimeTarget(
     nodeVersion !== found.nodeVersion ||
     !validVersion(nodeVersion) ||
     compareVersions(nodeVersion, '24.19.0') < 0 ||
-    compareVersions(nodeVersion, '25.0.0') >= 0
+    compareVersions(nodeVersion, '27.0.0') >= 0
   )
     throw new Error(
-      `目标 Node ${nodeVersion} 不受支持；需要 >=24.19.0 <25，请调整默认 Node 后重试。`,
+      `目标 Node ${nodeVersion} 不受支持；需要 >=24.19.0 <27，请调整默认 Node 后重试。`,
     );
   const npm = await executable('npm', found.path);
   if ((await realpath(join(dirname(node), 'npm')).catch(() => undefined)) !== npm)

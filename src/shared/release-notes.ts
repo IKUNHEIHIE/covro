@@ -1,6 +1,6 @@
 import type { GithubQueryFailure, GithubQueryMethod } from './github-query.js';
 
-export const releasesUrl = 'https://github.com/yuzheng14/covro/releases';
+export const releasesUrl = 'https://github.com/IKUNHEIHIE/covro/releases';
 
 export function releaseNotesUrl(version: string) {
   return `${releasesUrl}/tag/${encodeURIComponent(`v${version}`)}`;

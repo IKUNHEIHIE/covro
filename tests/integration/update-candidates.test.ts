@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { lookupAutomaticRelease, lookupRelease, npmTags } from '../../src/updates/registry.js';
+import { packageMetadataUrl } from '../../src/updates/registry.js';
 import type { ReleaseChannel } from '../../src/shared/updates.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -95,7 +96,7 @@ const dev = (n: number) => `0.20.1-dev.${n}`;
 const latest = release('0.20.0');
 const head = release(dev(12), '0.177.3');
 const restart = { installed: dev(1), codex };
-const metadataKey = encodeURIComponent(latest.name);
+const metadataKey = packageMetadataUrl().split('/').at(-1)!;
 function history(...entries: ReturnType<typeof release>[]) {
   return {
     name: latest.name,

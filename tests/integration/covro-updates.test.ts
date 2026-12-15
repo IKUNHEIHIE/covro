@@ -6,6 +6,7 @@ import { databaseCompatibilitySchema } from '../../src/shared/database.js';
 import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { packageMetadataUrl } from '../../src/updates/registry.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import {
@@ -41,7 +42,7 @@ it('resolves the scoped dev tag and rejects metadata for another package', async
     version: '0.1.0-dev.1',
   });
   expect(fetch).toHaveBeenCalledWith(
-    'https://registry.npmjs.org/%40covro%2Fcovro/dev',
+    packageMetadataUrl('dev'),
     expect.objectContaining({ headers: { accept: 'application/json' } }),
   );
   fetch.mockResolvedValueOnce(new Response(JSON.stringify({ name: 'covro', version: '0.1.0' })));

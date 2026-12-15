@@ -31,7 +31,7 @@
 
 ## 🚀 开始使用
 
-在同一台电脑上安装 **Node.js 24.x（最低 24.19.0）** 和 **Codex CLI**，并登录 Codex。
+在同一台电脑上安装 **Node.js 24.19+ 或 26.x** 和 **Codex CLI**，并登录 Codex。
 
 <!-- codex-compatibility:start -->
 

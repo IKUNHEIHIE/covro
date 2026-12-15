@@ -112,7 +112,7 @@ function ReleaseNotesContent({ method, version }: { method: GithubQueryMethod; v
         >
           <MarkdownContent
             text={notes.body}
-            externalBaseUrl={`https://github.com/yuzheng14/covro/blob/${encodeURIComponent(`v${version}`)}/`}
+            externalBaseUrl={`https://github.com/IKUNHEIHIE/covro/blob/${encodeURIComponent(`v${version}`)}/`}
           />
         </div>
       ) : (
