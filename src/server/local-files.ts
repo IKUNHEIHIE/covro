@@ -52,7 +52,15 @@ export function inFileRoots(scope: FileScope, candidate: string): boolean {
 
 interface FilePolicy {
   resolveLocation?: (path: string, scope: FileScope) => Promise<{ path: string; scope: FileScope }>;
-  code: 'IMAGE' | 'MARKDOWN' | 'JSON' | 'TEXT' | 'VIDEO' | 'AUDIO' | 'VISUALIZATION';
+  code:
+    | 'IMAGE'
+    | 'MARKDOWN'
+    | 'JSON'
+    | 'TEXT'
+    | 'VIDEO'
+    | 'AUDIO'
+    | 'VISUALIZATION'
+    | 'DOWNLOAD';
   label: string;
   validatePath: (path: string) => void;
 }
@@ -149,6 +157,20 @@ export async function openLocalFile(
 }
 
 /** Bounded reads revalidate the path and file contents before returning any bytes. */
+/** Raw bytes for an explicit download; the same preview roots still apply. */
+export const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
+export async function readLocalDownload(path: string | undefined, scope: FileScope) {
+  return readLocalFile(path, scope, {
+    code: 'DOWNLOAD',
+    label: '下载',
+    maxBytes: MAX_DOWNLOAD_BYTES,
+    sizeError: '文件超过 32 MiB 下载限制',
+    validatePath() {
+      // Downloads accept any regular file inside the preview roots.
+    },
+  });
+}
+
 export async function readLocalFile(
   path: string | undefined,
   scope: FileScope,

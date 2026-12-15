@@ -5,6 +5,8 @@ import Markdown, { defaultUrlTransform, type Components, type UrlTransform } fro
 import remarkGfm from 'remark-gfm';
 import {
   localLinkPath,
+  localDownloadUrl,
+  downloadablePath,
   localPreviewPath,
   localPreviewUrl,
   relativeToFile,
@@ -85,6 +87,19 @@ const markdownComponents: Components = {
     const imageThread = filePath && isImagePath(filePath) && threadId;
     if (filePath && (preview.threadId || imageThread)) {
       const path = relativeToFile(filePath, baseFile);
+      // HTML exports are files to save, not pages to render in the conversation.
+      if (!imageThread && preview.threadId && downloadablePath.test(path))
+        return (
+          <a
+            key={path}
+            href={localDownloadUrl(preview.threadId, path)}
+            download={path.split('/').at(-1)}
+            className="local-file-link"
+            title={title}
+          >
+            {children}
+          </a>
+        );
       const target = imageThread
         ? localImageUrl(imageThread, path)
         : preview.threadId && localPreviewPath(href)

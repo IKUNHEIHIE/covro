@@ -706,6 +706,22 @@ export function createApp({
       return c.newResponse(body, status, headers);
     });
   }
+  app.get('/api/threads/:threadId/download', async (c) => {
+    const file = await service.getThreadDownload(
+      id(c.req.param('threadId')),
+      c.req.query('path'),
+    );
+    const name = file.path.split('/').at(-1) || 'download';
+    const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+    c.header('Content-Type', downloadContentType(name));
+    c.header(
+      'Content-Disposition',
+      `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    );
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Content-Type-Options', 'nosniff');
+    return c.body(new Uint8Array(file.bytes));
+  });
   app.get('/api/threads/:threadId/markdown', async (c) => {
     c.header('Cache-Control', 'private, no-store');
     c.header('X-Content-Type-Options', 'nosniff');
@@ -954,4 +970,26 @@ export function createApp({
   });
   app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'Resource not found' } }, 404));
   return app;
+}
+
+const downloadTypes: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  htm: 'text/html; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  json: 'application/json',
+  md: 'text/markdown; charset=utf-8',
+  txt: 'text/plain; charset=utf-8',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+};
+function downloadContentType(name: string) {
+  const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
+  return (extension && downloadTypes[extension]) || 'application/octet-stream';
 }

@@ -84,6 +84,12 @@ export function localLinkPath(input: string): string | undefined {
     return path;
 }
 
+/** Raw file download for local links that should not open a preview (HTML exports). */
+export function localDownloadUrl(threadId: string, path: string) {
+  return `/api/threads/${encodeURIComponent(threadId)}/download?path=${encodeURIComponent(path)}`;
+}
+export const downloadablePath = /\.html?$/i;
+
 export function localPreviewPath(destination: string): string | undefined {
   const path = localLinkPath(destination);
   if (!path) return;

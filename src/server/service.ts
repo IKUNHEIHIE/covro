@@ -115,7 +115,7 @@ import { renderThreadExport } from './thread-export.js';
 import { HISTORY_PAGE_SIZE, historyCursor } from '../codex/history-cursor.js';
 import { PreviewAccess } from './preview-access.js';
 import { readLocalImage } from './images.js';
-import { temporaryFileRoots, type FileScope } from './local-files.js';
+import { readLocalDownload, temporaryFileRoots, type FileScope } from './local-files.js';
 import { readLocalMarkdown } from './markdown.js';
 import { readLocalText } from './text-files.js';
 import { openLocalMedia } from './media-files.js';
@@ -1853,6 +1853,10 @@ export class GatewayService {
 
   getThreadText(threadId: string, path: string | undefined) {
     return this.readThreadFile(threadId, path, readLocalText);
+  }
+
+  getThreadDownload(threadId: string, path: string | undefined) {
+    return this.readThreadFile(threadId, path, readLocalDownload);
   }
 
   getThreadJson(threadId: string, path: string | undefined) {
