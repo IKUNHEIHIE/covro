@@ -76,6 +76,7 @@ import type {
   ItemView,
   ThreadView,
   TurnView,
+  ModelInfo,
 } from '../shared/types.js';
 import type { ClientRequest } from './generated/ClientRequest.js';
 import type { ServerNotification } from './generated/ServerNotification.js';
@@ -282,6 +283,8 @@ function permissionPathLabel(path: FileSystemPath): string {
       return `特殊路径：${special.path}${subpath}`;
   }
 }
+
+const CATALOG_WAIT_MS = 1500;
 
 export class CodexAdapter implements CodexClient {
   private readonly accountUsage = new AccountUsageReader({
@@ -753,12 +756,51 @@ export class CodexAdapter implements CodexClient {
       throw error;
     }
   }
+  /**
+   * The catalog costs one `model/list` round trip, and Codex itself waits up to 5 s when its
+   * own cache is stale. Reads happen several times per resume, so share one result per epoch
+   * and keep the last good answer as a fallback.
+   */
+  private catalogCache?: { key: string; at: number; value: { provider: string; models: ModelInfo[] } };
+  private catalogInflight = new Map<string, Promise<{ provider: string; models: ModelInfo[] }>>();
   private async modelCatalog(provider: string) {
     const epoch = this.epoch;
-    const models = await readModels((params) => this.call('model/list', params), provider);
-    if (epoch !== this.epoch)
-      throw new CodexError('CODEX_UNAVAILABLE', 'Codex changed while reading the model catalog');
-    return { provider, models };
+    const key = `${epoch}:${provider}`;
+    const cached = this.catalogCache;
+    if (cached?.key === key && Date.now() - cached.at < 10 * 60_000) return cached.value;
+    const pending = this.catalogInflight.get(key);
+    if (pending) return pending;
+    const task = (async () => {
+      const models = await readModels((params) => this.call('model/list', params), provider);
+      if (epoch !== this.epoch)
+        throw new CodexError('CODEX_UNAVAILABLE', 'Codex changed while reading the model catalog');
+      return { provider, models };
+    })();
+    this.catalogInflight.set(key, task);
+    // Codex waits up to 5 s on its own stale cache; do not hold history and resume that long.
+    // The request keeps running in the background and fills the cache when it eventually lands.
+    const timeout = Symbol('catalog-timeout');
+    let timer: NodeJS.Timeout | undefined;
+    const raced = await Promise.race([
+      task,
+      new Promise<typeof timeout>((resolve) => {
+        timer = setTimeout(() => resolve(timeout), CATALOG_WAIT_MS);
+        timer.unref?.();
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (raced === timeout) {
+      task
+        .then((value) => {
+          this.catalogCache = { key, at: Date.now(), value };
+        })
+        .catch(() => undefined)
+        .finally(() => this.catalogInflight.delete(key));
+      if (cached && cached.value.provider === provider) return cached.value;
+      return { provider, models: [] };
+    }
+    this.catalogInflight.delete(key);
+    this.catalogCache = { key, at: Date.now(), value: raced };
+    return raced;
   }
   private async reportedCatalog(provider: string): Promise<Pick<RuntimeSettings, 'modelCatalog'>> {
     if (this.state.codexVersion !== VERIFIED_ADAPTER_CODEX_VERSION) return {};
