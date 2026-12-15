@@ -169,9 +169,22 @@
         "unsupported": []
       },
       "covroChannel": "stable"
+    },
+    "0.24.14-ikun.1": {
+      "name": "@covro/covro",
+      "version": "0.24.14-ikun.1",
+      "covroCommit": "15276879e29e5ab0aeea3b9ead8696dd5b4aa705",
+      "covroCodex": {
+        "recommended": "0.177.4",
+        "verified": [
+          "0.177.4"
+        ],
+        "unsupported": []
+      },
+      "covroChannel": "stable"
     }
   },
   "dist-tags": {
-    "latest": "0.24.13-ikun.1"
+    "latest": "0.24.14-ikun.1"
   }
 }
