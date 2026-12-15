@@ -3,7 +3,15 @@ import { displayMessage } from '../i18n/messages';
 import { t, currentLocale } from '../i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ProjectFolder } from './ProjectFolder';
-import { ArrowDownUp, FolderPlus, Search, ArrowLeft, SquarePen, ShieldAlert } from 'lucide-react';
+import {
+  ListFilter,
+  ArrowDownUp,
+  FolderPlus,
+  Search,
+  ArrowLeft,
+  SquarePen,
+  ShieldAlert,
+} from 'lucide-react';
 import type { Project, ReorderProjectsInput, ThreadSummary } from '../../shared/types';
 import type { ProjectThreads } from '../lib/project-threads';
 import { cn } from '../lib/utils';
@@ -18,7 +26,7 @@ import { GithubRepositoryLink } from './GithubRepositoryLink';
 import { UpdateShortcut } from './UpdateShortcut';
 import { mac, useShortcuts } from '../hooks/useShortcuts';
 import { shortcutLabel } from '../lib/shortcuts';
-import { useProjectDisclosure } from '../hooks/useProjectDisclosure';
+import { usePinnedThreads, useProjectDisclosure } from '../hooks/useProjectDisclosure';
 
 interface Props {
   archiveView: boolean;
@@ -63,6 +71,10 @@ export function Sidebar(props: Props) {
   const [search, setSearch] = useState('');
   const [collapsedSearchGroups, setCollapsedSearchGroups] = useState(new Set<string>());
   const { collapsedProjects, setCollapsed } = useProjectDisclosure(props.preferenceScope);
+  const { pinned, setPinned } = usePinnedThreads(props.preferenceScope);
+  const [onlyRunning, setOnlyRunning] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const filtering = onlyRunning && !props.archiveView && !ordering;
   const toggledControl = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     // A sticky heading can leave the viewport when a long list above the scroll position shrinks.
@@ -73,7 +85,6 @@ export function Sidebar(props: Props) {
     setSearch(value);
     setCollapsedSearchGroups(new Set());
   };
-  const [ordering, setOrdering] = useState(false);
   const orderButton = useRef<HTMLButtonElement>(null);
   const current = props.projects.find((project) => project.id === props.projectId);
   const creating = props.creating(props.projectId);
@@ -94,10 +105,17 @@ export function Sidebar(props: Props) {
       .toLocaleLowerCase()
       .includes(query);
     const rows = state?.data ?? [];
-    const threads = matchesProject
+    const matching = matchesProject
       ? rows
       : rows.filter((thread) => thread.title.toLocaleLowerCase().includes(query));
-    return matchesProject || threads.length > 0 ? [{ project, state, threads }] : [];
+    const visible = filtering ? matching.filter((thread) => thread.status === 'running') : matching;
+    const threads =
+      pinned.size && !props.archiveView
+        ? visible.toSorted((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)))
+        : visible;
+    return (!filtering && matchesProject) || threads.length > 0
+      ? [{ project, state, threads }]
+      : [];
   });
   return (
     <div className="project-navigation" id="project-navigation">
@@ -157,6 +175,23 @@ export function Sidebar(props: Props) {
               disabled={ordering}
               onChange={(event) => updateSearch(event.target.value)}
             />
+            {!props.archiveView && !ordering && (
+              <ControlHint asChild content={t('sidebar:runningOnly')}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('sidebar:runningOnly')}
+                  aria-pressed={filtering}
+                  className="running-filter"
+                  onClick={() => {
+                    setOnlyRunning(!onlyRunning);
+                    setCollapsedSearchGroups(new Set());
+                  }}
+                >
+                  <ListFilter size={16} aria-hidden="true" />
+                </Button>
+              </ControlHint>
+            )}
             <span id="sidebar-search-summary" className="sr-only" role="status">
               {query
                 ? t('sidebar:search_results_groups', { v0: groups.length, count: groups.length })
@@ -169,7 +204,7 @@ export function Sidebar(props: Props) {
         </div>
         <ThreadListNavigation
           locale={currentLocale()}
-          context={`${props.archiveView}:${query}:${ordering}`}
+          context={`${filtering}:${props.archiveView}:${query}:${ordering}`}
           rows={props.projectThreads}
         >
           {!ordering && (
@@ -262,7 +297,9 @@ export function Sidebar(props: Props) {
             />
           )}
           {(ordering ? [] : groups).map(({ project, state, threads }) => {
-            const collapsed = (query ? collapsedSearchGroups : collapsedProjects).has(project.id);
+            const collapsed = (query || filtering ? collapsedSearchGroups : collapsedProjects).has(
+              project.id,
+            );
             const listId = `project-thread-list-${project.id}`;
             const disclosureLabel = t(
               collapsed ? 'sidebar:expand_project_sessions' : 'sidebar:collapse_project_sessions',
@@ -343,7 +380,7 @@ export function Sidebar(props: Props) {
                       aria-controls={listId}
                       onClick={(event) => {
                         toggledControl.current = event.currentTarget;
-                        if (query) {
+                        if (query || filtering) {
                           const next = new Set(collapsedSearchGroups);
                           if (collapsed) next.delete(project.id);
                           else next.add(project.id);
@@ -403,6 +440,12 @@ export function Sidebar(props: Props) {
                     threads.map((entry) => (
                       <ThreadLink
                         key={entry.id}
+                        pinned={!props.archiveView && pinned.has(entry.id)}
+                        onPin={
+                          props.archiveView
+                            ? undefined
+                            : () => setPinned(entry.id, !pinned.has(entry.id))
+                        }
                         thread={
                           entry.id === props.selectedId && props.selectedQuestionCount !== undefined
                             ? { ...entry, pendingQuestionCount: props.selectedQuestionCount }
@@ -486,11 +529,13 @@ export function Sidebar(props: Props) {
           })}
           {!ordering && groups.length === 0 && (
             <p className="sidebar-empty">
-              {query
-                ? t('sidebar:no_matching_projects_or_loaded_sessions')
-                : props.projectsLoaded
-                  ? t('sidebar:no_sessions_yet')
-                  : t('sidebar:loading_projects')}
+              {filtering
+                ? t('sidebar:noRunning')
+                : query
+                  ? t('sidebar:no_matching_projects_or_loaded_sessions')
+                  : props.projectsLoaded
+                    ? t('sidebar:no_sessions_yet')
+                    : t('sidebar:loading_projects')}
             </p>
           )}
         </ThreadListNavigation>

@@ -1,4 +1,9 @@
 {
+  "runningOnly": "読み込み済みの実行中セッションのみ表示",
+  "noRunning": "読み込み済みの実行中セッションがありません",
+  "pinned": "固定済み",
+  "pin": "セッションを固定",
+  "unpin": "固定を解除",
   "remove_from_this_workspace": "「{{v0}}」をワークスペースから削除しますか？",
   "only_the_project_list_entry_is_removed_server": "一覧の登録のみを削除します。サーバー上のファイルとセッション履歴は保持されます。",
   "add_the_same_directory_later_to_access_its": "同じディレクトリを再追加すると履歴にアクセスできます。実行中のタスクと未確認の操作を先に処理してください。",

@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Clock, Ellipsis, LoaderCircle } from 'lucide-react';
+import { Pin, Clock, Ellipsis, LoaderCircle } from 'lucide-react';
 import type { RunStatus, ThreadSummary } from '../../shared/types';
 import { threadOrigin } from '../lib/thread-origin';
 import { formatTime, cn } from '../lib/utils';
@@ -59,6 +59,8 @@ function ThreadStatusIcon({
 
 export function ThreadLink({
   thread,
+  pinned,
+  onPin,
   selected,
   unreadCompletion,
   offline,
@@ -70,6 +72,8 @@ export function ThreadLink({
   forking,
 }: {
   thread: ThreadSummary;
+  pinned?: boolean;
+  onPin?: () => void;
   selected: boolean;
   unreadCompletion: boolean;
   offline: boolean;
@@ -169,6 +173,7 @@ export function ThreadLink({
           }}
           aria-current={selected ? 'page' : undefined}
         >
+          {pinned && <Pin size={13} role="img" aria-label={t('sidebar:pinned')} />}
           {thread.forkedFromId && <Icon name="fork" size={14} />}
           <span className="thread-link-content">
             <span className="thread-title">{title}</span>
@@ -230,6 +235,20 @@ export function ThreadLink({
               ?.trimEnd() || t('sidebar:untitled_session')}
           </h3>
           <div className="thread-detail-actions">
+            {onPin && (
+              <Button
+                className="thread-pin"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onPin();
+                  setDetailsOpen(false);
+                }}
+              >
+                <Pin size={14} aria-hidden="true" />
+                {t(pinned ? 'sidebar:unpin' : 'sidebar:pin')}
+              </Button>
+            )}
             <ControlHint
               id={forkHintId}
               className="thread-fork"

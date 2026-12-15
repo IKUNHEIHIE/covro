@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function readCollapsed(prefix: string | undefined): Set<string> {
+function readFlags(prefix: string | undefined): Set<string> {
   if (!prefix) return new Set();
   try {
     return new Set(
@@ -14,27 +14,37 @@ function readCollapsed(prefix: string | undefined): Set<string> {
 }
 
 export function useProjectDisclosure(scope: string | undefined) {
-  // A separate key per project lets tabs update different projects independently.
-  const prefix = scope ? `covro.sidebar.collapsed:${scope}:` : undefined;
-  const [state, setState] = useState(() => ({ prefix, collapsed: readCollapsed(prefix) }));
+  const [collapsedProjects, setCollapsed] = useSidebarFlags(
+    scope ? `covro.sidebar.collapsed:${scope}:` : undefined,
+  );
+  return { collapsedProjects, setCollapsed };
+}
+
+export function usePinnedThreads(scope: string | undefined) {
+  const [pinned, setPinned] = useSidebarFlags(scope ? `covro.sidebar.pinned:${scope}:` : undefined);
+  return { pinned, setPinned };
+}
+
+function useSidebarFlags(prefix: string | undefined) {
+  const [state, setState] = useState(() => ({ prefix, flags: readFlags(prefix) }));
   if (state.prefix !== prefix) {
-    setState({ prefix, collapsed: readCollapsed(prefix) });
+    setState({ prefix, flags: readFlags(prefix) });
   }
-  const setCollapsed = (projectId: string, collapsed: boolean) => {
+  const setFlag = (id: string, enabled: boolean) => {
     setState((previous) => {
-      const next = new Set(previous.collapsed);
-      if (collapsed) next.add(projectId);
-      else next.delete(projectId);
-      return { prefix, collapsed: next };
+      const next = new Set(previous.flags);
+      if (enabled) next.add(id);
+      else next.delete(id);
+      return { prefix, flags: next };
     });
     if (!prefix) return;
     try {
-      const key = prefix + projectId;
-      if (collapsed) localStorage.setItem(key, '1');
+      const key = prefix + id;
+      if (enabled) localStorage.setItem(key, '1');
       else localStorage.removeItem(key);
     } catch {
-      // The disclosure still works for this page in browsers that block storage.
+      // The preference still works for this page in browsers that block storage.
     }
   };
-  return { collapsedProjects: state.collapsed, setCollapsed };
+  return [state.flags, setFlag] as const;
 }

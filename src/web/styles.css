@@ -270,6 +270,13 @@ svg {
   border-radius: 10px;
   color: var(--nav-secondary);
 }
+.running-filter[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.thread-pin {
+  grid-column: 1 / -1;
+}
 .project-search:focus-within {
   box-shadow: inset 0 0 0 1px var(--accent);
   background: var(--surface, light-dark(#fff, #1c201f));
@@ -1856,6 +1863,21 @@ svg {
 }
 .turn > :has(+ .turn-completion) {
   margin-bottom: 0;
+}
+.handoff-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 14px;
+  line-height: 1.6;
+}
+.handoff-notice p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.handoff-notice details {
+  width: 100%;
+  min-width: 0;
 }
 .turn-completion {
   display: flex;
@@ -4008,7 +4030,7 @@ dd {
     justify-content: flex-end;
     align-self: center;
   }
-  .topbar-status > :is(.status, .topbar-source),
+  .topbar-status > :is(.status, .turn-elapsed, .topbar-source),
   .topbar-attention:empty {
     display: none;
   }
@@ -5640,6 +5662,27 @@ dd {
 .composer-actions,
 .settings-pending {
   flex-wrap: wrap;
+}
+.action-options .cancel-action {
+  flex-basis: 100%;
+  color: var(--text-secondary);
+}
+@media (max-width: 760px) {
+  .pending-actions:has(.cancel-action) {
+    max-height: min(52dvh, 420px);
+  }
+  .action-card .action-options > .button {
+    min-height: 44px;
+  }
+}
+.turn-elapsed {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.topbar-status > .status-idle {
+  font-size: 0;
+  gap: 0;
 }
 .action-options > button {
   white-space: normal;

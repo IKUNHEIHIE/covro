@@ -122,6 +122,25 @@
   .activity-group > summary {
     gap: 6px;
   }
+  .activity-group.activity-live:not([open]) > summary {
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 5%, var(--activity-surface));
+    gap: 9px;
+  }
+  .activity-live:not([open]) > summary .activity-description {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .activity-live:not([open]) > summary .command-summary {
+    display: block;
+  }
+  .activity-live .activity-label {
+    font-weight: 600;
+  }
   .activity-group-status {
     max-width: 58%;
     gap: 2px 6px;

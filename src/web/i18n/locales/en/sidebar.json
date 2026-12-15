@@ -1,4 +1,9 @@
 {
+  "runningOnly": "Show only running sessions already loaded",
+  "noRunning": "No matching running sessions loaded",
+  "pinned": "Pinned",
+  "pin": "Pin session",
+  "unpin": "Unpin session",
   "remove_from_this_workspace": "Remove “{{v0}}” from this workspace?",
   "only_the_project_list_entry_is_removed_server": "Only the project list entry is removed. Server files and session history are preserved.",
   "add_the_same_directory_later_to_access_its": "Add the same directory later to access its history again. Finish running tasks and resolve unconfirmed operations first.",

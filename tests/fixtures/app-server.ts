@@ -3012,7 +3012,17 @@ function receive(request: ClientRequest): void {
         prompt.includes(`[codex-retry-${outcome}]`),
       );
       const capacity = /\[capacity-(recover|fail|partial|quote|other)\]/.exec(prompt)?.[1];
-      if (capacity) capacityScenario(thread, turn, capacity);
+      if (prompt.includes('[turn-limit]') || prompt.includes('[call-id]')) {
+        turn.error = {
+          message: prompt.includes('[turn-limit]')
+            ? 'session_turn_limit_exceeded'
+            : 'function_call_output requires call_id on HTTP requests',
+          additionalDetails: null,
+          codexErrorInfo: null,
+          misalignment: null,
+        };
+        complete(thread, turn, 'failed');
+      } else if (capacity) capacityScenario(thread, turn, capacity);
       else if (prompt.includes('[transport-history]')) transportHistory(thread, turn);
       else if (prompt.includes('[sticky-prompt]') || prompt.includes('[sticky-prompt-stream]'))
         stickyPromptReply(thread, turn, prompt.includes('[sticky-prompt-stream]'));

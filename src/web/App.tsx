@@ -1,3 +1,4 @@
+import { TurnElapsed } from './components/TurnElapsed';
 import { scopeKey, UNASSIGNED_SCOPE } from '../shared/workspace-scope';
 import { displayMessage, messageDetails } from './i18n/messages';
 import { t, useInterfaceLocale } from './i18n';
@@ -143,6 +144,10 @@ export function App() {
   const diagnosticsTrigger = useRef<HTMLButtonElement>(null);
   const diagnosticsReturn = useRef<HTMLElement | null>(null);
   const shellTrigger = useRef<HTMLButtonElement>(null);
+  const insertRef = useRef<((key: string, text: string) => boolean) | null>(null);
+  const insertText = (key: string, text: string) => {
+    if (!insertRef.current?.(key, text)) window.alert(t('conversation:insertTooLong'));
+  };
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
   const [skillsRequest, setSkillsRequest] = useState(0);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>();
@@ -742,6 +747,19 @@ export function App() {
   const sessionStatus = thread && !['waitingApproval', 'waitingInput'].includes(thread.status) && (
     <Status status={thread.status} offline={offline} />
   );
+  const elapsed =
+    thread?.status === 'running' &&
+    activeTurn?.status === 'running' &&
+    activeTurn.startedAt !== undefined &&
+    !offline &&
+    !history.cached &&
+    !thread.archived &&
+    !activeTurn.reconnect &&
+    !thread.capacityRetry &&
+    !waitingApproval &&
+    !waitingInput ? (
+      <TurnElapsed key={activeTurn.id} startedAt={activeTurn.startedAt} />
+    ) : null;
   const sidebar = (
     <Sidebar
       {...updateShortcut}
@@ -968,6 +986,7 @@ export function App() {
           <div className="topbar-status">
             {waitingStatuses}
             {sessionStatus}
+            {elapsed}
             {thread?.forkedFromId && (
               <ControlHint
                 className="topbar-source"
@@ -1062,6 +1081,7 @@ export function App() {
             <div className="topbar-attention">
               {waitingStatuses}
               {!waitingApproval && !waitingInput && thread?.status !== 'idle' && sessionStatus}
+              {elapsed}
             </div>
           )}
         </header>
@@ -1295,6 +1315,22 @@ export function App() {
         ) : (
           <Conversation
             thread={history.thread}
+            onQuote={
+              thread && thread.id === history.thread?.id && !thread.archived && !history.cached
+                ? (text) => insertText(workspace.draftKey, text)
+                : undefined
+            }
+            onHandoff={
+              thread &&
+              thread.id === history.thread?.id &&
+              !history.cached &&
+              canCreate(workspace.projectId) &&
+              !creating(workspace.projectId) &&
+              !isActive(thread.status) &&
+              !workspace.restoringSelection
+                ? (text) => insertText(workspace.openDraft(), text)
+                : undefined
+            }
             sendingFirst={!thread && workspace.firstMessages.includes(workspace.projectId)}
             locatedQuestion={location}
             failedMessages={
@@ -1567,6 +1603,7 @@ export function App() {
           )}
           <Composer
             offline={offline || !system?.ready}
+            insertRef={insertRef}
             focusRequest={composerFocusRequest}
             skillsRequest={skillsRequest}
             commands={slashCommands}

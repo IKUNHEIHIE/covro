@@ -23,9 +23,8 @@ export function ActionCard({
   const [other, setOther] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const pending = action.status === 'pending';
-  // Only the narrowest grant is primary when deciding for another session.
-  const primary = (id: string) =>
-    sourceSession ? id === 'accept' : !/decline|cancel|reject|deny/i.test(id);
+  // Keep session-wide grants and persistent rules visually secondary.
+  const primary = (id: string) => id === 'accept';
   const questions = action.questions ?? [];
   const answerFor = (id: string) =>
     answers[id] === '__other__' ? (other[id]?.trim() ?? '') : (answers[id]?.trim() ?? '');
@@ -251,6 +250,7 @@ export function ActionCard({
           {action.options.map((option) => (
             <Button
               key={option.id}
+              className={option.id === 'cancel' ? 'cancel-action' : undefined}
               variant={primary(option.id) ? 'default' : 'secondary'}
               disabled={disabled || !pending}
               onClick={() => onResolve({ decision: option.id })}

@@ -12,7 +12,15 @@ import { UNASSIGNED_SCOPE } from '../../shared/workspace-scope';
 import { errorMessage } from '../lib/error-message';
 import { message, displayMessage } from '../i18n/messages';
 import { t } from '../i18n';
-import { useEffect, useLayoutEffect, useId, useRef, useState, type ClipboardEvent } from 'react';
+import {
+  useImperativeHandle,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+} from 'react';
 import { emptyDraft, imagePasteError, readImage, type MessageDraft } from '../lib/image-paste';
 import type {
   ModelDefaults,
@@ -54,6 +62,7 @@ import { IMAGE_TYPES } from '../../shared/images';
 
 interface Props {
   offline: boolean;
+  insertRef?: React.Ref<(key: string, text: string) => boolean>;
   focusRequest?: number;
   skillsRequest?: number;
   commands: SlashCommand[];
@@ -444,6 +453,14 @@ export function Composer(props: Props) {
     draftsRef.current = next;
     setDrafts(next);
   }
+  useImperativeHandle(props.insertRef, () => (target: string, addition: string) => {
+    const current = draftsRef.current[target] ?? emptyDraft;
+    const text = (current.text ? current.text + '\n\n' : '') + addition + '\n\n';
+    if (text.length > 100000) return false;
+    skillCaret.current = { key: target, text, position: text.length };
+    updateDraft(target, (previous) => ({ ...previous, text }));
+    return true;
+  });
   function clearSubmittedDraft(draftKey: string) {
     const sent = submittedDrafts.current.get(draftKey);
     if (!sent) return;

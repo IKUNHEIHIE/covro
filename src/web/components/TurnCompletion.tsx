@@ -1,3 +1,7 @@
+import { Quote } from 'lucide-react';
+import { Button } from './ui/button';
+import { ControlHint } from './ControlHint';
+import { quoteMarkdown } from '../lib/turn-handoff';
 import { t } from '../i18n';
 import type { TurnView } from '../../shared/types';
 import { formatTurnCompletedAt, formatTurnDuration } from '../lib/turn-timing';
@@ -7,7 +11,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/t
 import { Icon } from './Icon';
 import { ReplyCopyButton } from './ReplyCopyButton';
 
-export function TurnCompletion({ turn }: { turn: TurnView }) {
+export function TurnCompletion({
+  turn,
+  onQuote,
+}: {
+  turn: TurnView;
+  onQuote?: (text: string) => void;
+}) {
   if (turn.status !== 'completed') return null;
   const duration = formatTurnDuration(turn.durationMs);
   const completed = formatTurnCompletedAt(turn.completedAt);
@@ -22,6 +32,19 @@ export function TurnCompletion({ turn }: { turn: TurnView }) {
       aria-label={t('conversation:turn_completion_details')}
     >
       {reply && <ReplyCopyButton text={reply} />}
+      {reply && onQuote && (
+        <ControlHint asChild content={t('conversation:quoteReply')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="reply-copy-button"
+            aria-label={t('conversation:quoteReply')}
+            onClick={() => onQuote(quoteMarkdown(reply))}
+          >
+            <Quote size={14} aria-hidden="true" />
+          </Button>
+        </ControlHint>
+      )}
       <details
         className="turn-stats"
         onToggle={(event) => {

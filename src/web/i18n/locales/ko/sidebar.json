@@ -1,4 +1,9 @@
 {
+  "runningOnly": "불러온 세션 중 실행 중인 세션만 보기",
+  "noRunning": "불러온 세션에 일치하는 실행 중 작업이 없습니다",
+  "pinned": "고정됨",
+  "pin": "세션 고정",
+  "unpin": "고정 해제",
   "remove_from_this_workspace": "작업 공간에서 “{{v0}}”을(를) 제거할까요?",
   "only_the_project_list_entry_is_removed_server": "프로젝트 목록의 항목만 제거됩니다. 서버 파일 및 세션 기록은 유지됩니다.",
   "add_the_same_directory_later_to_access_its": "나중에 같은 디렉터리를 추가하면 기존 기록에 다시 접근할 수 있습니다. 실행 중인 작업 및 미확인 작업을 먼저 처리하세요.",

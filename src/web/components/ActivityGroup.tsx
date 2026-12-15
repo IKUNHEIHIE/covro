@@ -18,7 +18,15 @@ export function ActivityGroup({
 }) {
   const status = summarizeActivities(items);
   const active = live && status.running > 0;
-  const last = items.at(-1);
+  const last = active
+    ? items.findLast(
+        (item) =>
+          !item.error &&
+          (item.status === 'inProgress' ||
+            item.status === 'running' ||
+            item.autoReview?.status === 'inProgress'),
+      )
+    : items.at(-1);
   const preview = (last?.autoReview ? reviewSummary(last.autoReview) : undefined) || last?.command;
   const states = [
     { count: status.running, label: t('common:running'), className: 'activity-group-running' },
@@ -46,7 +54,7 @@ export function ActivityGroup({
     .join(' · ');
   return (
     <CollapsibleActivity
-      className="activity-group"
+      className={active && preview ? 'activity-group activity-live' : 'activity-group'}
       group
       label={t('conversation:activities_2', {
         count: status.total,

@@ -1,4 +1,9 @@
 {
+  "runningOnly": "只看运行中的已加载会话",
+  "noRunning": "已加载的会话中没有匹配的运行任务",
+  "pinned": "已置顶",
+  "pin": "置顶会话",
+  "unpin": "取消置顶",
   "remove_from_this_workspace": "确定从工作空间移除「{{v0}}」？",
   "only_the_project_list_entry_is_removed_server": "只移除项目列表中的记录，服务器上的文件和会话历史都会保留。",
   "add_the_same_directory_later_to_access_its": "之后重新添加同一目录，即可继续访问原有会话。进行中的任务或未确认的操作需要先处理完成。",
@@ -34,7 +39,7 @@
   "update_available": "有新版本",
   "version_and_updates": "版本与更新",
   "close_navigation": "关闭导航",
-  "search_placeholder": "搜索项目与已加载会话",
+  "search_placeholder": "搜索项目与会话",
   "search_projects_and_loaded_sessions": "搜索项目与已加载会话",
   "search_results_projects": "搜索结果 · {{v0}} 个项目",
   "all_projects": "全部项目 · {{v0}}",

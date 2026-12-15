@@ -1,3 +1,5 @@
+import { handoffDraft, handoffReason } from '../lib/turn-handoff';
+import { CopyableTechnicalDetails } from './CopyableTechnicalDetails';
 import { sessionMessagePeerId } from '../../shared/session-message';
 import { api } from '../lib/api';
 import { readableError } from '../lib/utils';
@@ -395,6 +397,8 @@ function TurnErrorNotice({ turn, offline }: { turn: TurnView; offline: boolean }
 }
 
 interface ConversationProps {
+  onQuote?: (text: string) => void;
+  onHandoff?: (text: string) => void;
   sendingFirst?: boolean;
   thread?: ThreadView;
   locatedQuestion?: QuestionLocation;
@@ -435,6 +439,8 @@ export function Conversation(props: ConversationProps) {
 
 function ConversationContent({
   thread,
+  onQuote,
+  onHandoff,
   sendingFirst,
   locatedQuestion,
   offline,
@@ -479,6 +485,7 @@ function ConversationContent({
     const previous = questionReplies.get(reply.questionItemId) ?? [];
     questionReplies.set(reply.questionItemId, [...previous, reply]);
   }
+  const recovery = latestTurn && handoffReason(latestTurn);
   const activeCompaction =
     latestTurn && isActive(latestTurn.status)
       ? latestTurn.items.findLast(
@@ -933,11 +940,36 @@ function ConversationContent({
                       offline={offline}
                       controls={retryControls}
                     />
+                  ) : recovery && turn.id === latestTurn?.id && thread ? (
+                    <div className="error-banner handoff-notice">
+                      <strong>{t(`conversation:${recovery}`)}</strong>
+                      <p>
+                        {t(
+                          recovery === 'turnLimit'
+                            ? 'conversation:limitHelp'
+                            : 'conversation:callHelp',
+                        )}
+                      </p>
+                      {onHandoff && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onHandoff(handoffDraft(thread, recovery))}
+                        >
+                          {t('conversation:handoff')}
+                        </Button>
+                      )}
+                      <CopyableTechnicalDetails
+                        text={[turn.error, turn.errorDetails, turn.errorCode]
+                          .filter(Boolean)
+                          .join('\n')}
+                      />
+                    </div>
                   ) : (
                     <TurnErrorNotice turn={turn} offline={offline} />
                   )}
 
-                  <TurnCompletion turn={turn} />
+                  <TurnCompletion turn={turn} onQuote={onQuote} />
                   {turn === detached && (
                     <p className="located-question-gap">{t('workspace:question_history_gap')}</p>
                   )}
