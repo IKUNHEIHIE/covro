@@ -17,6 +17,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = 'IKUNHEIHIE/covro';
 const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
 const dryRun = process.argv.includes('--dry-run');
+/** Point at a local relay (e.g. gh-proxy) without changing the default GitHub endpoint. */
+const apiBase = process.env.GITHUB_API_BASE ?? 'https://api.github.com';
+const uploadBase = process.env.GITHUB_UPLOAD_BASE ?? 'https://uploads.github.com';
 const notesIndex = process.argv.indexOf('--notes');
 const notes = notesIndex > 0 ? process.argv[notesIndex + 1] : undefined;
 
@@ -51,7 +54,7 @@ const run = (command: string, args: string[]) =>
 
 async function github(path: string, init: RequestInit = {}) {
   if (!token) throw new Error('缺少 GITHUB_TOKEN');
-  const response = await fetch(`https://api.github.com${path}`, {
+  const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: {
       accept: 'application/vnd.github+json',
@@ -157,7 +160,7 @@ for (const asset of existingAssets) {
     await github(`/repos/${repository}/releases/assets/${asset.id}`, { method: 'DELETE' });
 }
 const upload = await fetch(
-  `https://uploads.github.com/repos/${repository}/releases/${releaseData.id}/assets?name=${encodeURIComponent(assetName)}`,
+  `${uploadBase}/repos/${repository}/releases/${releaseData.id}/assets?name=${encodeURIComponent(assetName)}`,
   {
     method: 'POST',
     headers: {
