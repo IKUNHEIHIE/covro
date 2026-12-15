@@ -71,8 +71,10 @@
 }
 .activity-group-items {
   min-width: 0;
-  padding: 1px 10px;
-  border-top: 1px solid var(--border);
+  /* Center the guide under the terminal in the group header. */
+  margin-inline-start: 15px;
+  padding: 8px 6px 0 14px;
+  border-inline-start: 1px solid var(--border);
 }
 .activity-group-items > .activity,
 .activity-group-items > .auto-review-card {
@@ -125,7 +127,97 @@
     gap: 2px 6px;
     font-size: 11px;
   }
-  .activity-group-items {
-    padding-inline: 6px;
+}
+
+.activity-group[open] > summary {
+  box-shadow: none;
+}
+.activity-group[open] > summary .command-summary {
+  display: none;
+}
+.activity-group-items > .activity:not(.activity-failed) {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  --activity-surface: var(--surface-muted, light-dark(#f3f5f4, var(--dark-surface-raised)));
+}
+.activity-group-items > .activity > summary {
+  min-height: 40px;
+  padding: 8px 6px;
+  font-size: 13px;
+}
+.activity-group-items > .activity:not(.activity-failed) > summary {
+  color: var(--text-secondary);
+}
+.activity-group-items .command-summary,
+.activity-group-items .activity:not(.activity-failed) .activity-status {
+  font-size: 12px;
+  color: inherit;
+}
+.activity-group-items > .activity:not(.activity-failed) > summary:hover {
+  background: var(--surface);
+}
+.conversation-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding-inline: 6px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.activity-icon {
+  flex: none;
+  color: inherit;
+}
+.activity-trace {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .activity-icon:has(.activity-trace) rect:first-child {
+    opacity: 0.32;
+  }
+  .activity-trace {
+    display: block;
+    stroke: var(--text);
+    stroke-dasharray: 34 66;
+    animation: trace-terminal 1.85s linear infinite;
+  }
+  .activity-trace ~ .activity-cursor {
+    animation: blink-cursor 1.25s ease-in-out infinite;
+  }
+  @supports (background-clip: text) {
+    .work-shimmer {
+      background: linear-gradient(
+          105deg,
+          var(--text-secondary) 38%,
+          light-dark(#abb2b5, #fff) 50%,
+          var(--text-secondary) 62%
+        )
+        100% 50% / 280% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: sweep-label 3s ease-in-out infinite;
+    }
+  }
+}
+@keyframes trace-terminal {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes blink-cursor {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes sweep-label {
+  0% {
+    background-position: 100% 50%;
+  }
+  58%,
+  100% {
+    background-position: 0% 50%;
   }
 }

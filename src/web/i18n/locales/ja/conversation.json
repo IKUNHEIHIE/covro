@@ -1,4 +1,6 @@
 {
+  "thinking": "思考中",
+  "sending_request": "送信中",
   "agent_message_from": "別のエージェントから",
   "agent_message_to": "別のエージェントへ",
   "agent_message_target_title_unavailable": "セッション名を取得できません",

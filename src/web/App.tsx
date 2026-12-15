@@ -1295,6 +1295,7 @@ export function App() {
         ) : (
           <Conversation
             thread={history.thread}
+            sendingFirst={!thread && workspace.firstMessages.includes(workspace.projectId)}
             locatedQuestion={location}
             failedMessages={
               thread && !thread.archived

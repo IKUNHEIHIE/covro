@@ -4,11 +4,20 @@ import type { ReactNode } from 'react';
 import type { ItemView } from '../../shared/types';
 import { summarizeActivities } from '../lib/activity-groups';
 import { CollapsibleActivity } from './CollapsibleActivity';
-import { Icon } from './Icon';
+import { ActivityIcon } from './ActivityIcon';
 import './activity-group.css';
 
-export function ActivityGroup({ items, children }: { items: ItemView[]; children: ReactNode }) {
+export function ActivityGroup({
+  items,
+  children,
+  live,
+}: {
+  items: ItemView[];
+  children: ReactNode;
+  live: boolean;
+}) {
   const status = summarizeActivities(items);
+  const active = live && status.running > 0;
   const last = items.at(-1);
   const preview = (last?.autoReview ? reviewSummary(last.autoReview) : undefined) || last?.command;
   const states = [
@@ -46,14 +55,9 @@ export function ActivityGroup({ items, children }: { items: ItemView[]; children
       })}
       summary={
         <>
-          <Icon
-            name={
-              status.running ? 'refresh' : status.completed === status.total ? 'check' : 'terminal'
-            }
-            size={16}
-          />
+          <ActivityIcon active={active} />
           <span className="activity-description">
-            <span className="activity-label">
+            <span className={active ? 'activity-label work-shimmer' : 'activity-label'}>
               {t('conversation:activities', { count: status.total, v0: status.total })}
             </span>
             {status.reviews > 0 && (

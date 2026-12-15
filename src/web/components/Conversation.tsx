@@ -27,6 +27,7 @@ import { isActive, Status } from './Status';
 import { AutoReviewCard } from './AutoReviewCard';
 import { CollapsibleActivity } from './CollapsibleActivity';
 import { CommandOutputCopyButton } from './CommandOutputCopyButton';
+import { ActivityIcon } from './ActivityIcon';
 import { ActivityGroup } from './ActivityGroup';
 import { groupConversationItems } from '../lib/activity-groups';
 import { ContextCompaction } from './ContextCompaction';
@@ -95,14 +96,17 @@ const activityStatusLabels: Record<string, string> = {
 function Activity({
   item,
   streaming,
+  live,
   threadId,
   turnId,
 }: {
   item: ItemView;
   streaming: boolean;
+  live: boolean;
   threadId: string;
   turnId: string;
 }) {
+  const active = live && !item.error && (item.status === 'inProgress' || item.status === 'running');
   return (
     <CollapsibleActivity
       className={`activity${item.type === 'commandExecution' ? ' activity-command' : ''}${item.status === 'failed' ? ' activity-failed' : ''}`}
@@ -116,9 +120,11 @@ function Activity({
       }
       summary={
         <>
-          <Icon name={item.type === 'fileChange' ? 'code' : 'terminal'} size={16} />
+          <ActivityIcon active={active} />
           <span className="activity-description">
-            <span className="activity-label">{activityLabels[item.type] ?? item.type}</span>
+            <span className={active ? 'activity-label work-shimmer' : 'activity-label'}>
+              {activityLabels[item.type] ?? item.type}
+            </span>
             {item.command && <code className="command-summary">{item.command}</code>}
           </span>
           <span className="activity-status">
@@ -263,6 +269,7 @@ function Item({
   replies,
   agentMessageTitle,
   streaming = false,
+  live = false,
 }: {
   item: SubmittedItem;
   threadId: string;
@@ -271,6 +278,7 @@ function Item({
   replies?: AsyncQuestionReply[];
   agentMessageTitle?: string;
   streaming?: boolean;
+  live?: boolean;
 }) {
   if (item.type === 'contextCompaction') {
     return item.status === 'inProgress' ? null : <ContextCompaction item={item} />;
@@ -308,7 +316,9 @@ function Item({
       </article>
     );
   }
-  return <Activity item={item} streaming={streaming} threadId={threadId} turnId={turnId} />;
+  return (
+    <Activity item={item} live={live} streaming={streaming} threadId={threadId} turnId={turnId} />
+  );
 }
 
 function CodexReconnectNotice({ turn, offline }: { turn: TurnView; offline: boolean }) {
@@ -385,6 +395,7 @@ function TurnErrorNotice({ turn, offline }: { turn: TurnView; offline: boolean }
 }
 
 interface ConversationProps {
+  sendingFirst?: boolean;
   thread?: ThreadView;
   locatedQuestion?: QuestionLocation;
   offline: boolean;
@@ -424,6 +435,7 @@ export function Conversation(props: ConversationProps) {
 
 function ConversationContent({
   thread,
+  sendingFirst,
   locatedQuestion,
   offline,
   retryControls,
@@ -473,6 +485,40 @@ function ConversationContent({
           (item) => item.type === 'contextCompaction' && item.status === 'inProgress',
         )
       : undefined;
+  // Local submissions bridge both the initial HTTP request and the first turn event.
+  // Never animate cached history, suspended work or an earlier turn.
+  const online = !offline && !history?.cached && !thread?.archived;
+  const waiting =
+    thread?.status === 'waitingApproval' ||
+    thread?.status === 'waitingInput' ||
+    latestTurn?.status === 'waitingApproval' ||
+    latestTurn?.status === 'waitingInput';
+  const live =
+    online &&
+    !waiting &&
+    latestTurn?.status === 'running' &&
+    !latestTurn.reconnect &&
+    !activeCompaction &&
+    !thread?.capacityRetry;
+  const pendingStart = thread?.pendingMessages?.some(
+    (message) =>
+      message.kind === 'start' &&
+      ['submitting', 'submitted'].includes(message.status) &&
+      (!message.turnId || !thread.turns.some((turn) => turn.id === message.turnId)),
+  );
+  const lastItem = latestTurn?.items.at(-1);
+  const toolRunning =
+    live &&
+    latestTurn.items.some(
+      (item) =>
+        item.status === 'inProgress' ||
+        item.status === 'running' ||
+        item.autoReview?.status === 'inProgress',
+    );
+  const answering =
+    lastItem?.type === 'agentMessage' && lastItem.text && lastItem.phase !== 'commentary';
+  const showProgress =
+    online && !waiting && (sendingFirst || pendingStart || (live && !toolRunning && !answering));
   const locale = currentLocale();
   const maintainPosition = useCallback(() => {
     const box = containerRef.current;
@@ -759,7 +805,7 @@ function ConversationContent({
                 {t('conversation:some_older_history_is_omitted_from_this_live')}
               </p>
             )}
-            {history?.opening && !thread?.turns.length ? (
+            {history?.opening && !thread?.turns.length && !sendingFirst ? (
               <div className="history-opening" role={history.openingError ? 'alert' : 'status'}>
                 <p>{displayMessage(history.openingError) ?? t('common:loading_session')}</p>
                 {history.openingError ? (
@@ -775,7 +821,7 @@ function ConversationContent({
                 )}
               </div>
             ) : !thread?.turns.length && !unbound.length ? (
-              emptyState
+              !showProgress && emptyState
             ) : (
               displayTurns.map((turn, index) => (
                 <section
@@ -820,13 +866,18 @@ function ConversationContent({
                         ]}
                       />
                     ) : (
-                      <ActivityGroup key={group.key} items={group.items}>
+                      <ActivityGroup
+                        key={group.key}
+                        items={group.items}
+                        live={live && turn.id === latestTurn.id}
+                      >
                         {group.items.map((item) => (
                           <Item
                             key={item.id}
                             item={item}
                             threadId={turn.threadId}
                             turnId={turn.id}
+                            live={live && turn.id === latestTurn.id}
                             streaming={isActive(turn.status)}
                           />
                         ))}
@@ -901,6 +952,14 @@ function ConversationContent({
                 turnId=""
               />
             ))}
+            {showProgress && (
+              <div className="conversation-progress" role="status" aria-atomic="true">
+                <ActivityIcon active />
+                <span className="work-shimmer">
+                  {sendingFirst ? t('conversation:sending_request') : t('conversation:thinking')}
+                </span>
+              </div>
+            )}
             <div ref={endRef} />
           </div>
         </div>
