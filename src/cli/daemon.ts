@@ -184,8 +184,19 @@ export async function runDaemon(configPath: string) {
       logger.child({ component: 'updates' }),
       () => runtime?.codex.launchIdentity?.(),
     );
-    await updates.initialize();
-    const maintenance = await updates.activationPending();
+    // A stale activation receipt must never keep the gateway down: report it and serve the
+    // installed build, then let the next explicit check rebuild the update state.
+    let maintenance = false;
+    try {
+      await updates.initialize();
+      maintenance = await updates.activationPending();
+    } catch (error) {
+      logger.error('update.initialize_failed', {
+        ...errorFields(error),
+        message: (error as Error).message,
+      });
+      await updates.discardInterrupted().catch(() => undefined);
+    }
     stage = 'gateway_start';
     runtime = await startGateway(config, { updates, maintenance, restart, logger });
     stage = 'control_listener';

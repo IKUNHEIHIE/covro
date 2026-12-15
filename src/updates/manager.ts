@@ -7,10 +7,10 @@ import {
   assessCodexCompatibility,
   requireCodexCompatibility,
 } from '../shared/codex-compatibility.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { copyFile, mkdir, open } from 'node:fs/promises';
+import { copyFile, mkdir, open, rename } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { z } from 'zod';
@@ -173,6 +173,24 @@ export class UpdateManager implements UpdateController {
       this.context.directory = directory;
     }
   }
+  /**
+   * Move an activation receipt that prevented startup out of the way and continue on a fresh
+   * directory. The old record is kept for inspection; the installed build keeps serving.
+   */
+  async discardInterrupted() {
+    if (!this.context) return;
+    const previous = this.context.directory;
+    await rename(previous, `${previous}.interrupted-${Date.now()}`).catch(() => undefined);
+    const directory = join(
+      this.context.location.home,
+      'updates',
+      randomUUID().replaceAll('-', '').slice(0, 16),
+    );
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    await saveJson(join(this.context.location.state, 'updates.json'), { directory });
+    this.context.directory = directory;
+  }
+
   /** Share the package lock with update preparation and workers during a service restart. */
   async reserveServiceRestart() {
     if (!this.context) return;
