@@ -22,7 +22,14 @@ const passwordOpenPaths = new Set([
 ]);
 function passwordGuarded(path: string) {
   if (passwordOpenPaths.has(path)) return false;
-  return path.startsWith('/api/') || path === '/api' || path === '/ws' || path.startsWith('/ws/');
+  return (
+    path.startsWith('/api/') ||
+    path === '/api' ||
+    path === '/ws' ||
+    path.startsWith('/ws/') ||
+    // The development preview proxy forwards to arbitrary local dev servers.
+    path.startsWith('/preview/')
+  );
 }
 export function createAuthenticator(
   config: AppConfig,
