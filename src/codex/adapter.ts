@@ -757,17 +757,18 @@ export class CodexAdapter implements CodexClient {
     }
   }
   /**
-   * The catalog costs one `model/list` round trip, and Codex itself waits up to 5 s when its
-   * own cache is stale. Reads happen several times per resume, so share one result per epoch
-   * and keep the last good answer as a fallback.
+   * One `model/list` round trip can wait 5 s when the provider catalog is slow, and a single
+   * thread read asks for it more than once. Share the in-flight request, keep the last good
+   * answer, and stop retrying for a minute after a timeout so history stays readable.
    */
-  private catalogCache?: { key: string; at: number; value: { provider: string; models: ModelInfo[] } };
+  private catalogLast?: { provider: string; models: ModelInfo[] };
   private catalogInflight = new Map<string, Promise<{ provider: string; models: ModelInfo[] }>>();
+  private catalogRetryAfter = 0;
   private async modelCatalog(provider: string) {
     const epoch = this.epoch;
     const key = `${epoch}:${provider}`;
-    const cached = this.catalogCache;
-    if (cached?.key === key && Date.now() - cached.at < 10 * 60_000) return cached.value;
+    if (this.catalogRetryAfter > Date.now() && this.catalogLast?.provider === provider)
+      return { provider, models: this.catalogLast.models };
     const pending = this.catalogInflight.get(key);
     if (pending) return pending;
     const task = (async () => {
@@ -777,8 +778,6 @@ export class CodexAdapter implements CodexClient {
       return { provider, models };
     })();
     this.catalogInflight.set(key, task);
-    // Codex waits up to 5 s on its own stale cache; do not hold history and resume that long.
-    // The request keeps running in the background and fills the cache when it eventually lands.
     const timeout = Symbol('catalog-timeout');
     let timer: NodeJS.Timeout | undefined;
     const raced = await Promise.race([
@@ -789,19 +788,24 @@ export class CodexAdapter implements CodexClient {
       }),
     ]).finally(() => clearTimeout(timer));
     if (raced === timeout) {
+      // The RPC keeps running; its result is still useful for later reads.
       task
         .then((value) => {
-          this.catalogCache = { key, at: Date.now(), value };
+          this.catalogLast = value;
         })
         .catch(() => undefined)
         .finally(() => this.catalogInflight.delete(key));
-      if (cached && cached.value.provider === provider) return cached.value;
+      this.catalogRetryAfter = Date.now() + 60_000;
+      if (this.catalogLast?.provider === provider)
+        return { provider, models: this.catalogLast.models };
       return { provider, models: [] };
     }
     this.catalogInflight.delete(key);
-    this.catalogCache = { key, at: Date.now(), value: raced };
+    this.catalogRetryAfter = 0;
+    this.catalogLast = raced;
     return raced;
   }
+
   private async reportedCatalog(provider: string): Promise<Pick<RuntimeSettings, 'modelCatalog'>> {
     if (this.state.codexVersion !== VERIFIED_ADAPTER_CODEX_VERSION) return {};
     try {
