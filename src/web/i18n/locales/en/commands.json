@@ -194,5 +194,12 @@
   "loopAdaptive": "Adaptive interval",
   "loopDeciding": "Next run decided after this turn",
   "loopReason_invalid_decision": "This run returned no valid scheduling decision",
-  "loopReason_run_failed": "This run did not finish successfully"
+  "loopReason_run_failed": "This run did not finish successfully",
+  "diff_history": "History",
+  "gitHistory": "Git history",
+  "gitBranches": "Branches",
+  "gitCurrentBranch": "Current branch",
+  "gitCommits": "Recent commits",
+  "gitEmptySubject": "(no subject)",
+  "gitNoCommits": "No commits yet."
 }

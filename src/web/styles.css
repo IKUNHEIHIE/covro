@@ -2579,6 +2579,18 @@ svg {
 .app-shell[data-mobile-input-viewport] .composer-region {
   --input-bottom: 12px;
 }
+.composer-next-turn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.composer-next-turn button {
+  flex: none;
+}
 .composer-resume-status {
   display: flex;
   align-items: center;
@@ -6665,6 +6677,10 @@ dd {
   outline: 2px solid #52735a;
   outline-offset: 2px;
 }
+.context-usage-trigger[data-warning='true'] {
+  color: light-dark(#a45107, #ffc26b);
+  background: light-dark(#fff0d9, #4e371e);
+}
 .context-usage-trigger[data-stale='true'] {
   color: light-dark(#8c958f, var(--dark-text-secondary));
 }
@@ -7474,4 +7490,84 @@ dd {
   color: var(--destructive);
   font-size: 13px;
   line-height: 1.6;
+}
+
+.git-history {
+  padding: 12px;
+  color: var(--text);
+}
+.git-history h3 {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.git-branches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.git-branches h3,
+.git-branches p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.git-branches span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+}
+.git-branches span[data-current='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.git-history ol {
+  position: relative;
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+}
+.git-history li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 0 8px 14px;
+  border-left: 1px solid var(--border);
+}
+.git-history li::before {
+  position: absolute;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  content: '';
+}
+.git-history li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.git-history time {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+@media (max-width: 540px) {
+  .git-history li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .git-history time {
+    grid-column: 2;
+  }
 }

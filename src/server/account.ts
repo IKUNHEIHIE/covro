@@ -174,7 +174,12 @@ export function signSession(
 ): { token: string; expiresAt: number } {
   const expiresAt = Math.floor((now + ttlMs) / 1000) * 1000;
   const payload = Buffer.from(
-    JSON.stringify({ v: SESSION_VERSION, sub: 'owner', iat: Math.floor(now / 1000), exp: expiresAt / 1000 }),
+    JSON.stringify({
+      v: SESSION_VERSION,
+      sub: 'owner',
+      iat: Math.floor(now / 1000),
+      exp: expiresAt / 1000,
+    }),
   ).toString('base64url');
   const signature = createHmac('sha256', key).update(payload).digest('base64url');
   return { token: `${payload}.${signature}`, expiresAt };
@@ -195,7 +200,8 @@ export function verifySession(
   } catch {
     return { valid: false };
   }
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return { valid: false };
+  if (given.length !== expected.length || !timingSafeEqual(given, expected))
+    return { valid: false };
   try {
     const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
       v?: number;
@@ -233,7 +239,11 @@ export function parseCookies(header: string | null): Record<string, string> {
   return cookies;
 }
 
-export function sessionCookie(token: string, secure: boolean, maxAgeSeconds = SESSION_TTL_MS / 1000) {
+export function sessionCookie(
+  token: string,
+  secure: boolean,
+  maxAgeSeconds = SESSION_TTL_MS / 1000,
+) {
   return [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',

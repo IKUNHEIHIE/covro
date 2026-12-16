@@ -11,10 +11,12 @@ export function ActivityGroup({
   items,
   children,
   live,
+  highlight,
 }: {
   items: ItemView[];
   children: ReactNode;
   live: boolean;
+  highlight?: boolean;
 }) {
   const status = summarizeActivities(items);
   const active = live && status.running > 0;
@@ -54,7 +56,9 @@ export function ActivityGroup({
     .join(' · ');
   return (
     <CollapsibleActivity
-      className={active && preview ? 'activity-group activity-live' : 'activity-group'}
+      className={
+        (active || highlight) && preview ? 'activity-group activity-live' : 'activity-group'
+      }
       group
       label={t('conversation:activities_2', {
         count: status.total,
@@ -65,7 +69,9 @@ export function ActivityGroup({
         <>
           <ActivityIcon active={active} />
           <span className="activity-description">
-            <span className={active ? 'activity-label work-shimmer' : 'activity-label'}>
+            <span
+              className={active || highlight ? 'activity-label work-shimmer' : 'activity-label'}
+            >
               {t('conversation:activities', { count: status.total, v0: status.total })}
             </span>
             {status.reviews > 0 && (
@@ -76,7 +82,15 @@ export function ActivityGroup({
                 })}
               </span>
             )}
-            {preview && <code className="command-summary">{preview}</code>}
+            {preview && (
+              <code
+                className={
+                  highlight && !active ? 'command-summary work-shimmer' : 'command-summary'
+                }
+              >
+                {preview}
+              </code>
+            )}
           </span>
           <span className="activity-group-status" role="status">
             {states.map(({ label, count, className }) => (

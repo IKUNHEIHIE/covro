@@ -131,3 +131,16 @@ for (const [locale, label] of [
     await page.screenshot({ path: `${evidence}/${locale}.png`, fullPage: true });
   });
 }
+
+test('warns for high context usage and clears the warning when offline', async ({
+  page,
+  context,
+}, info) => {
+  await send(page, '[context-usage:high] 检查上下文预警');
+  await expect(ring(page)).toHaveAttribute('data-warning', 'true');
+  await ring(page).hover();
+  await expect(page.getByRole('tooltip')).toContainText('上下文接近上限');
+  await page.screenshot({ path: info.outputPath('context-warning.png') });
+  await context.setOffline(true);
+  await expect(ring(page)).toHaveAttribute('data-warning', 'false');
+});

@@ -6,7 +6,7 @@
   "browser_notifications": "ブラウザー通知",
   "send_test_notification": "テスト通知を送信",
   "background_notifications_and_sleeping_tabs": "バックグラウンド通知とタブの休止",
-  "keep_this_page_and_browser_open_background_tabs": "通知にはページのオンライン接続が必要です。ページとブラウザーを起動したままにしてください。Web Push は使用しないため、ページの凍結、破棄、終了中は通知が届かない場合があります。復帰後に結果と未読表示を同期しますが、過去の通知は再送しません。",
+  "keep_this_page_and_browser_open_background_tabs": "ページがオンラインの間はブラウザー通知を受け取れます。この項目で Web Push を有効にすると、ページを閉じた後もタスク完了や承認の一般的な通知を受信できます。配信はブラウザーとプッシュサービスの対応状況に依存し、通知にタスク本文は含まれません。",
   "keep_this_site_active": "このサイトを常にアクティブにする方法",
   "chrome_settings_performance_always_keep_these_sites_active": "Chrome：設定 → パフォーマンス → 常にアクティブにするサイトに、このサイトを追加してください。",
   "settings_instructions": "設定手順",
@@ -46,5 +46,18 @@
   "delivery_error_permission": "通知の許可が取り消されました。ブラウザーのサイト設定で通知を再度許可してください。",
   "delivery_error_delivery": "通知を送信できませんでした。ブラウザーとシステムの通知設定を確認し、再試行してください。ページ内の状態と未読表示は引き続き利用できます。",
   "test_submitted": "ブラウザーに通知を送信しました。システムの通知一覧を確認してください。",
-  "open_source_session": "セッションを開く"
+  "open_source_session": "セッションを開く",
+  "install_title": "Covro をインストール",
+  "install_button": "アプリをインストール",
+  "installed": "Covro はこのデバイスにインストールされています。",
+  "install_ios": "Safari で共有を開き、「ホーム画面に追加」を選択してください。",
+  "install_menu": "ブラウザーのメニューから Covro のインストールまたはホーム画面への追加を選択してください。",
+  "web_push": "Web Push によるバックグラウンド通知",
+  "web_push_description": "ページを閉じていても、タスクの完了や承認を通知します。暗号化されたプッシュ購読情報はこの Covro インスタンスに保存されます。",
+  "web_push_enable": "Web Push を有効化",
+  "web_push_disable": "Web Push を無効化",
+  "web_push_waiting": "Web Push を設定中…",
+  "web_push_unsupported": "このブラウザーは Web Push に対応していません。ページがオンラインの間はブラウザー通知を利用できます。",
+  "push_enable_failed": "Web Push を有効にできませんでした。接続を確認して再試行してください。",
+  "push_disable_failed": "このインスタンスからプッシュ購読を削除できませんでした。再試行してください。"
 }

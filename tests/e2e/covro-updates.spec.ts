@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReleaseChannel, UpdateRun, UpdateStatus } from '../../src/shared/updates';
+import { updateRepository as UPDATE_REPOSITORY } from '../../src/shared/package';
 import {
   chooseSelectOption,
   confirmCompatibility,
@@ -700,7 +701,7 @@ async function expectRelease(dialog: Locator, label: string, version: string, me
   await expect(notes.getByRole('heading')).toHaveText(`${method} · ${version}`);
   await expect(notes.getByRole('link', { name: '在 GitHub 查看' })).toHaveAttribute(
     'href',
-    `https://github.com/yuzheng14/covro/releases/tag/v${version}`,
+    `https://github.com/${UPDATE_REPOSITORY}/releases/tag/v${version}`,
   );
 }
 
@@ -947,11 +948,11 @@ for (const viewport of [
     await expect(content.locator('strong')).toContainText('Read release notes');
     await expect(notes.getByRole('link', { name: '在 GitHub 查看' })).toHaveAttribute(
       'href',
-      `https://github.com/yuzheng14/covro/releases/tag/v${nextVersion}`,
+      `https://github.com/${UPDATE_REPOSITORY}/releases/tag/v${nextVersion}`,
     );
     await expect(content.getByRole('link', { name: 'Read the guide' })).toHaveAttribute(
       'href',
-      `https://github.com/yuzheng14/covro/blob/v${nextVersion}/docs/releases.md`,
+      `https://github.com/${UPDATE_REPOSITORY}/blob/v${nextVersion}/docs/releases.md`,
     );
     await expect(content.locator('script')).toHaveCount(0);
     await expect(content.getByRole('link', { name: 'Unsafe', exact: true })).toHaveAttribute(
@@ -1072,7 +1073,7 @@ test('channel and same-channel target changes discard late release-note response
   ).toHaveCount(0);
   await expect(notes.getByRole('link', { name: '在 GitHub 查看' })).toHaveAttribute(
     'href',
-    `https://github.com/yuzheng14/covro/releases/tag/v${changed}`,
+    `https://github.com/${UPDATE_REPOSITORY}/releases/tag/v${changed}`,
   );
   expect(requested).toEqual([nextVersion, developmentVersion, changed]);
   await screenshot(page, 'release-notes-changed-target.png');

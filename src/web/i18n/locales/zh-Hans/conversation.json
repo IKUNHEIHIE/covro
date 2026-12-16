@@ -161,5 +161,16 @@
   "delete_failed": "删除",
   "resend_message": "发送",
   "add_to_current_task": "追加到当前任务",
-  "remove_failed_attachment": "移除 {{name}}"
+  "remove_failed_attachment": "移除 {{name}}",
+  "contextFull": "上下文窗口已满",
+  "quota": "模型额度已用完",
+  "quotaHelp": "检查账户用量和重置时间，恢复后再继续。",
+  "authentication": "模型服务认证失败",
+  "authenticationHelp": "请在运行 Covro 的设备上检查服务商登录状态。",
+  "rateLimited": "模型请求过于频繁",
+  "rateLimitedHelp": "等候服务商限流解除后重试，避免连续提交。",
+  "networkFailure": "上游连接中断",
+  "networkFailureHelp": "先核对已执行的操作与文件变更，再决定是否继续。",
+  "turnReminder": "已到自设轮次提醒",
+  "turnReminderCount": "已进行 {{n}} 轮，提醒目标为 {{limit}} 轮。"
 }

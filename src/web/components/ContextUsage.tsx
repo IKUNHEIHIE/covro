@@ -5,6 +5,7 @@ import { ControlHint } from './ControlHint';
 
 export function ContextUsage({ usage, offline }: { usage?: SessionTokenUsage; offline: boolean }) {
   const percent = contextUsagePercent(usage);
+  const warning = !offline && percent !== undefined && percent >= 85;
   const used = usage?.invalidated ? undefined : usage?.last?.totalTokens;
   return (
     <ControlHint
@@ -20,6 +21,7 @@ export function ContextUsage({ usage, offline }: { usage?: SessionTokenUsage; of
             })}
             {percent !== undefined && ` · ${formatNumber(percent, { maximumFractionDigits: 0 })}%`}
           </span>
+          {warning && <span>{t('settings:context_high')}</span>}
           {usage && (offline || usage.stale || usage.invalidated) && (
             <span>{contextUsageStatus(usage, offline)}</span>
           )}
@@ -30,6 +32,7 @@ export function ContextUsage({ usage, offline }: { usage?: SessionTokenUsage; of
         type="button"
         className="context-usage-trigger"
         aria-label={t('settings:context_trigger')}
+        data-warning={warning}
         data-percent={percent === undefined ? 'unknown' : percent}
         data-stale={offline || Boolean(usage?.stale)}
       >
@@ -48,6 +51,11 @@ export function ContextUsage({ usage, offline }: { usage?: SessionTokenUsage; of
           ) : (
             <text x="12" y="15" textAnchor="middle">
               ?
+            </text>
+          )}
+          {warning && (
+            <text x="12" y="15" textAnchor="middle" fontWeight="bold">
+              !
             </text>
           )}
         </svg>

@@ -157,6 +157,19 @@ export const preferences = sqliteTable('preferences', {
   value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
 });
 
+/** Browser-owned encrypted Push API subscriptions for explicit background alerts. */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    endpoint: text('endpoint').primaryKey(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('push_subscriptions_updated_idx').on(table.updatedAt)],
+);
+
 /** Locally observed turn totals; upstream turn history does not include token usage. */
 export const turnUsage = sqliteTable(
   'turn_usage',
@@ -244,5 +257,31 @@ export const sessionLoops = sqliteTable(
     index('session_loops_thread_idx').on(table.threadId),
     uniqueIndex('session_loops_run_idx').on(table.lastOperationId),
     index('session_loops_due_idx').on(table.status, table.nextRunAt),
+  ],
+);
+
+export const workspaceTexts = sqliteTable('workspace_texts', {
+  scope: text('scope').primaryKey(),
+  revision: integer('revision').notNull(),
+  body: text('body').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+export const modelRuns = sqliteTable(
+  'model_runs',
+  {
+    threadId: text('thread_id').notNull(),
+    turnId: text('turn_id').notNull(),
+    projectId: text('project_id'),
+    model: text('model'),
+    status: text('status').notNull(),
+    durationMs: integer('duration_ms'),
+    totalTokens: integer('total_tokens'),
+    outputTokens: integer('output_tokens'),
+    finishedAt: integer('finished_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.threadId, t.turnId] }),
+    index('model_runs_by_project').on(t.projectId, t.finishedAt),
   ],
 );

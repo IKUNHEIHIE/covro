@@ -297,6 +297,18 @@ export interface SessionTokenUsage {
   invalidated?: 'compaction' | 'modelChanged';
   stale?: boolean;
 }
+export interface HistoryPreview {
+  id: string;
+  projectId: string | null;
+  archived?: boolean;
+  history?: ThreadView['history'];
+  historyTruncated?: boolean;
+  turns: Array<
+    Pick<TurnView, 'id' | 'status' | 'durationMs' | 'totalTokens' | 'error'> & {
+      items: Array<Pick<ItemView, 'text' | 'command' | 'error'> & { changes?: { path: string }[] }>;
+    }
+  >;
+}
 export interface ThreadView {
   pendingQuestions?: import('./pending-questions.js').PendingQuestionState;
   /** Covro-only tracking; never an upstream cancellation or answer. */

@@ -313,5 +313,6 @@
   "previewApplied": "Saved and active",
   "previewConfirmTitle": "Enable full access?",
   "previewRisk": "Anyone with access to this instance could use a remote browser to read any supported file the Covro service can read, including local images loaded automatically by the page. Covro handles previews directly without asking for agent command approval.",
-  "previewEnable": "Enable full access"
+  "previewEnable": "Enable full access",
+  "context_high": "Context nearly full. Compact the context or start a new session."
 }

@@ -13,6 +13,8 @@ import { api } from '../lib/api';
 import {
   NotificationDeliveryError,
   prepareNotificationDelivery,
+  subscribeToPush,
+  unsubscribeFromPush,
   showBrowserNotification,
 } from '../lib/notification-delivery';
 import { parseNotificationURL, type NotificationDestination } from '../lib/notification-navigation';
@@ -25,6 +27,8 @@ import {
   notificationsEnabled,
   NOTIFICATIONS_ENABLED_KEY,
 } from '../lib/browser-notifications';
+
+const PUSH_ENABLED_KEY = 'covro.notifications.pushEnabled';
 
 type AutomaticAlert = TurnCompletion | AttentionRequest;
 
@@ -47,6 +51,9 @@ export function useBrowserNotifications(options: Options) {
   const [initializing, setInitializing] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<string>();
+  const [pushReady, setPushReady] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushSupported, setPushSupported] = useState(true);
   const [destination, setDestination] = useState<NotificationDestination>();
   const [agentNotifications, setAgentNotifications] = useState<AgentNotification[]>([]);
 
@@ -62,6 +69,11 @@ export function useBrowserNotifications(options: Options) {
     const refresh = () => {
       setEnabled(notificationsEnabled());
       setAccess(notificationAccess());
+      try {
+        if (localStorage.getItem(PUSH_ENABLED_KEY) !== '1') setPushReady(false);
+      } catch {
+        setPushReady(false);
+      }
     };
     const sync = (event: StorageEvent) => {
       if (event.key === null || event.key === NOTIFICATIONS_ENABLED_KEY) refresh();
@@ -116,8 +128,28 @@ export function useBrowserNotifications(options: Options) {
     }
     setInitializing(true);
     void prepareNotificationDelivery()
-      .then(() => {
-        if (active) setReady(true);
+      .then(async (worker) => {
+        if (active) {
+          setReady(true);
+          setPushSupported(Boolean(worker?.pushManager));
+          const subscription = await worker?.pushManager?.getSubscription();
+          let optedIn;
+          try {
+            optedIn = localStorage.getItem(PUSH_ENABLED_KEY) === '1';
+          } catch {
+            optedIn = false;
+          }
+          if (active && optedIn && subscription) {
+            const json = subscription.toJSON();
+            if (subscription.endpoint && json.keys?.p256dh && json.keys.auth) {
+              await api.savePushSubscription({
+                endpoint: subscription.endpoint,
+                keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+              });
+              if (active) setPushReady(true);
+            }
+          }
+        }
       })
       .catch((problem: unknown) => {
         if (active) deliveryError(problem);
@@ -130,6 +162,47 @@ export function useBrowserNotifications(options: Options) {
     };
   }, [enabled, access, deliveryError]);
 
+  const enablePush = async () => {
+    if (!enabled || access !== 'granted' || pushBusy) return;
+    setPushBusy(true);
+    setError(undefined);
+    try {
+      const { publicKey } = await api.pushPublicKey();
+      await subscribeToPush(publicKey, async (subscription) => {
+        await api.savePushSubscription(subscription);
+      });
+      setPushReady(true);
+      localStorage.setItem(PUSH_ENABLED_KEY, '1');
+    } catch (problem) {
+      if (problem instanceof NotificationDeliveryError) deliveryError(problem);
+      else if (mounted.current) setError(message('notifications:push_enable_failed'));
+    } finally {
+      if (mounted.current) setPushBusy(false);
+    }
+  };
+
+  const disablePush = useCallback(async () => {
+    if (pushBusy) return false;
+    setPushBusy(true);
+    try {
+      await unsubscribeFromPush(async (endpoint) => {
+        await api.removePushSubscription(endpoint);
+      });
+      localStorage.removeItem(PUSH_ENABLED_KEY);
+      setPushReady(false);
+      return true;
+    } catch {
+      if (mounted.current) setError(message('notifications:push_disable_failed'));
+      return false;
+    } finally {
+      if (mounted.current) setPushBusy(false);
+    }
+  }, [pushBusy]);
+
+  useEffect(() => {
+    if (access !== 'granted' && pushReady) void disablePush();
+  }, [access, pushReady, disablePush]);
+
   const toggle = async () => {
     if (requestInFlight.current) return;
     setError(undefined);
@@ -137,6 +210,7 @@ export function useBrowserNotifications(options: Options) {
     const current = notificationAccess();
     setAccess(current);
     if (enabled) {
+      if (!(await disablePush())) return;
       try {
         localStorage.setItem(NOTIFICATIONS_ENABLED_KEY, '0');
         setEnabled(false);
@@ -218,6 +292,7 @@ export function useBrowserNotifications(options: Options) {
 
   const notifyAutomatic = useCallback(
     async (alert: AutomaticAlert) => {
+      if (pushReady) return;
       // The event carries the preference at publication, even for an unseen or very fast thread.
       if (alert.notificationsMuted || !notificationsEnabled() || notificationAccess() !== 'granted')
         return;
@@ -260,7 +335,7 @@ export function useBrowserNotifications(options: Options) {
         pending.current.delete(alert);
       }
     },
-    [show, deliveryError],
+    [show, deliveryError, pushReady],
   );
 
   const test = async () => {
@@ -330,6 +405,11 @@ export function useBrowserNotifications(options: Options) {
     initializing,
     testing,
     testResult,
+    pushReady,
+    pushBusy,
+    pushSupported,
+    enablePush,
+    disablePush,
     toggle,
     test,
     notifyAutomatic,

@@ -29,6 +29,7 @@ GITHUB_TOKEN=<token> pnpm release:fork
 ```
 
 脚本会：
+
 1. 用当前 HEAD 作为 `covroCommit`，临时写入 package.json 后 `npm pack`，随后还原；
 2. 更新 `registry/covro` 与 `registry/tags/<channel>`；
 3. 创建 tag / GitHub Release，上传 `covro-<version>.tgz`；

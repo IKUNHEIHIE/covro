@@ -207,7 +207,15 @@
     animation: blink-cursor 1.25s ease-in-out infinite;
   }
   @supports (background-clip: text) {
-    .work-shimmer {
+    .live-reply .markdown > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):last-child code {
+      color: var(--text);
+    }
+    .work-shimmer,
+    .activity-group > summary .command-summary.work-shimmer,
+    .live-reply .markdown > :is(p, h1, h2, h3, h4, h5, h6):last-child,
+    .live-reply .markdown > .markdown-code-block:last-child pre > code,
+    .live-reply .markdown > .markdown-table-scroll:last-child tbody tr:last-child td:last-child,
+    .live-reply .markdown > :is(ul, ol, blockquote):last-child > :is(li, p):last-child {
       background: linear-gradient(
           105deg,
           var(--text-secondary) 38%,

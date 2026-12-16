@@ -82,6 +82,39 @@ export async function readWorkspaceDiff(
   const flags = ['--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short', '--relative'];
   const staged = await git(cwd, [...filterOverrides, 'diff', '--cached', ...flags, ...pathspec]);
   const unstaged = await git(cwd, [...filterOverrides, 'diff', ...flags, ...pathspec]);
+  const [branch, branches, history] = await Promise.all([
+    git(cwd, ['branch', '--show-current'], 4096),
+    git(
+      cwd,
+      ['for-each-ref', '--format=%(refname:short)%00%(objectname:short)', 'refs/heads'],
+      32 * 1024,
+    ),
+    git(cwd, ['log', '-n', '30', '--date=iso-strict', '--format=%H%x00%h%x00%ad%x00%s'], 64 * 1024),
+  ]);
+  const repository = {
+    branch: branch.text.trim() || null,
+    branches: branches.text
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [name, commit] = line.split('\0');
+        return { name: name ?? '', commit: commit ?? '' };
+      })
+      .filter((entry) => entry.name && entry.commit),
+    commits: history.text
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [id, shortId, date, ...subject] = line.split('\0');
+        return {
+          id: id ?? '',
+          shortId: shortId ?? '',
+          date: date ?? '',
+          subject: subject.join('\0'),
+        };
+      })
+      .filter((entry) => entry.id && entry.shortId),
+  };
   const names = await git(
     cwd,
     ['ls-files', '--others', '--exclude-standard', '-z', ...pathspec],
@@ -152,5 +185,6 @@ export async function readWorkspaceDiff(
     unstaged: unstaged.text,
     untracked,
     truncated,
+    repository,
   };
 }

@@ -74,8 +74,7 @@ export function createAuthenticator(
       if (!passwordGuarded(path)) return {};
       const token = parseCookies(request.headers.get('cookie'))[SESSION_COOKIE];
       const session = verifySession(await secret(), token);
-      if (!session.valid)
-        throw new AppError('UNAUTHENTICATED', 'Login is required', 401);
+      if (!session.valid) throw new AppError('UNAUTHENTICATED', 'Login is required', 401);
       return { subject: 'owner', expiresAt: session.expiresAt };
     }
     if (!access || !key) return {};

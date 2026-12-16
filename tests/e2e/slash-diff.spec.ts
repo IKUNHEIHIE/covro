@@ -30,6 +30,9 @@ test('diff opens real staged, unstaged and untracked workspace patches without c
   await writeFile(join(cwd, 'unstaged.ts'), 'export const pending = 1;\n');
   git(['add', 'staged.ts', 'unstaged.ts']);
   git(['commit', '-m', 'baseline']);
+  await writeFile(join(cwd, 'history.ts'), 'export const history = true;\n');
+  git(['add', 'history.ts']);
+  git(['commit', '-m', 'Add graph fixture']);
   await writeFile(join(cwd, 'staged.ts'), 'export const staged = 2;\n');
   git(['add', 'staged.ts']);
   await writeFile(join(cwd, 'unstaged.ts'), 'export const pending = 2;\n');
@@ -44,6 +47,11 @@ test('diff opens real staged, unstaged and untracked workspace patches without c
   await expect(dialog.getByText('unstaged.ts', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '已暂存', exact: true }).click();
   await expect(dialog.getByText('staged.ts', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '提交历史', exact: true }).click();
+  await expect(dialog.locator('.git-history')).toContainText('main');
+  await expect(dialog.locator('.git-history')).toContainText('Add graph fixture');
+  await expect(dialog.locator('.git-history')).toContainText('baseline');
+  await page.screenshot({ path: join(tmpdir(), 'covro-git-history.png'), fullPage: true });
   await page.screenshot({ path: join(tmpdir(), 'covro-slash-diff-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.getByRole('button', { name: '未跟踪', exact: true }).click();

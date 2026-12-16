@@ -141,10 +141,15 @@ export function createApp({
     const real = c.req.header('x-real-ip')?.trim();
     if (real) return real;
     // nginx appends the peer address after any client-supplied hops; the last entry is ours.
-    const forwarded = c.req.header('x-forwarded-for')?.split(',').map((part) => part.trim());
+    const forwarded = c.req
+      .header('x-forwarded-for')
+      ?.split(',')
+      .map((part) => part.trim());
     return forwarded?.at(-1) || 'local';
   };
-  const cookieSecure = (c: { req: { header: (name: string) => string | undefined; url: string } }) => {
+  const cookieSecure = (c: {
+    req: { header: (name: string) => string | undefined; url: string };
+  }) => {
     const forwarded = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
     return forwarded ? forwarded === 'https' : new URL(c.req.url).protocol === 'https:';
   };
@@ -316,6 +321,69 @@ export function createApp({
       c.set('operationId', value.clientOperationId);
     return schema.parse(value);
   };
+  const textScope = z
+    .object({
+      kind: z.enum(['memory', 'draft']),
+      projectId: schemas.idSchema.nullable(),
+      threadId: schemas.idSchema.optional(),
+    })
+    .strict();
+  app.post('/api/workspace/text/read', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(service.workspaceText(await parse(c, textScope)));
+  });
+  app.post('/api/workspace/text/save', async (c) => {
+    const value = await parse(
+      c,
+      textScope
+        .extend({
+          revision: z.number().int().nonnegative(),
+          text: z.string().max(100000),
+          enabled: z.boolean().optional(),
+        })
+        .refine((v) => v.kind !== 'memory' || v.text.length <= 12000),
+    );
+    return c.json(service.saveWorkspaceText(value));
+  });
+  app.get('/api/workspace/metrics', (c) => {
+    const query = z
+      .object({ projectId: schemas.idSchema.optional(), days: z.enum(['1', '7', '30', 'all']) })
+      .parse(c.req.query());
+    return c.json(
+      service.modelMetrics(
+        query.projectId ?? null,
+        query.days === 'all' ? 0 : Date.now() - Number(query.days) * 86400000,
+      ),
+    );
+  });
+  app.get('/api/push/public-key', (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ publicKey: service.pushPublicKey() });
+  });
+  app.post('/api/push/subscription', async (c) => {
+    const input = await parse(
+      c,
+      z
+        .object({
+          endpoint: z.string().url().max(4096),
+          keys: z
+            .object({
+              p256dh: z.string().min(32).max(256),
+              auth: z.string().min(16).max(128),
+            })
+            .strict(),
+        })
+        .strict(),
+    );
+    return c.json(service.savePushSubscription(input));
+  });
+  app.post('/api/push/unsubscribe', async (c) => {
+    const { endpoint } = await parse(
+      c,
+      z.object({ endpoint: z.string().url().max(4096) }).strict(),
+    );
+    return c.json(service.removePushSubscription(endpoint));
+  });
   app.get('/api/service-restart', (c) =>
     c.json(restart?.status() ?? { supported: false, blockers: [] }),
   );
@@ -594,6 +662,10 @@ export function createApp({
   app.get('/api/threads/:threadId', async (c) =>
     c.json(await service.getThread(id(c.req.param('threadId')))),
   );
+  app.get('/api/threads/:threadId/history-preview', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(await service.historyPreview(id(c.req.param('threadId')), c.req.query('cursor')));
+  });
   app.get('/api/threads/:threadId/history', async (c) =>
     c.json(await service.getThreadHistory(id(c.req.param('threadId')), c.req.query('cursor'))),
   );
@@ -712,10 +784,7 @@ export function createApp({
     });
   }
   app.get('/api/threads/:threadId/download', async (c) => {
-    const file = await service.getThreadDownload(
-      id(c.req.param('threadId')),
-      c.req.query('path'),
-    );
+    const file = await service.getThreadDownload(id(c.req.param('threadId')), c.req.query('path'));
     const name = file.path.split('/').at(-1) || 'download';
     const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
     c.header('Content-Type', downloadContentType(name));

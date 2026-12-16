@@ -75,6 +75,43 @@ export function prepareNotificationDelivery(): Promise<ServiceWorkerRegistration
   return registration;
 }
 
+function decodeKey(value: string) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+
+export async function subscribeToPush(
+  publicKey: string,
+  save: (subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) => Promise<void>,
+) {
+  const worker = await prepareNotificationDelivery();
+  if (!worker?.pushManager) throw new NotificationDeliveryError('unsupported');
+  const subscription =
+    (await worker.pushManager.getSubscription()) ??
+    (await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeKey(publicKey),
+    }));
+  const json = subscription.toJSON();
+  const p256dh = json.keys?.p256dh;
+  const auth = json.keys?.auth;
+  if (!subscription.endpoint || !p256dh || !auth) throw new NotificationDeliveryError('delivery');
+  await save({ endpoint: subscription.endpoint, keys: { p256dh, auth } });
+  return subscription;
+}
+
+export async function unsubscribeFromPush(remove: (endpoint: string) => Promise<void>) {
+  const worker = await prepareNotificationDelivery();
+  const subscription = await worker?.pushManager?.getSubscription();
+  if (!subscription) return;
+  await remove(subscription.endpoint);
+  await subscription.unsubscribe();
+}
+
 export async function showBrowserNotification(
   title: string,
   options: NotificationOptions,

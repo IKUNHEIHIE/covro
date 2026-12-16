@@ -272,7 +272,9 @@ function Item({
   agentMessageTitle,
   streaming = false,
   live = false,
+  highlight = false,
 }: {
+  highlight?: boolean;
   item: SubmittedItem;
   threadId: string;
   turnId: string;
@@ -293,7 +295,10 @@ function Item({
   }
   if (item.type === 'agentMessage' || item.type === 'exitedReviewMode') {
     return (
-      <article className="message assistant-message" aria-label={t('conversation:codex_reply')}>
+      <article
+        className={highlight ? 'message assistant-message live-reply' : 'message assistant-message'}
+        aria-label={t('conversation:codex_reply')}
+      >
         <div className="message-content">
           {item.type === 'agentMessage' && item.questions?.length ? (
             <AsyncQuestionCard
@@ -398,6 +403,7 @@ function TurnErrorNotice({ turn, offline }: { turn: TurnView; offline: boolean }
 
 interface ConversationProps {
   onQuote?: (text: string) => void;
+  turnLimit?: number;
   onHandoff?: (text: string) => void;
   sendingFirst?: boolean;
   thread?: ThreadView;
@@ -441,6 +447,7 @@ function ConversationContent({
   thread,
   onQuote,
   onHandoff,
+  turnLimit = 0,
   sendingFirst,
   locatedQuestion,
   offline,
@@ -513,7 +520,14 @@ function ConversationContent({
       ['submitting', 'submitted'].includes(message.status) &&
       (!message.turnId || !thread.turns.some((turn) => turn.id === message.turnId)),
   );
-  const lastItem = latestTurn?.items.at(-1);
+  // A newly opened answer can be empty until the first text delta arrives.
+  const lastItem = latestTurn?.items.findLast(
+    (item) =>
+      item.type !== 'agentMessage' ||
+      item.text?.trim() ||
+      item.questions?.length ||
+      item.sessionMessage,
+  );
   const toolRunning =
     live &&
     latestTurn.items.some(
@@ -851,6 +865,12 @@ function ConversationContent({
                       <Item
                         key={group.key}
                         item={group.item}
+                        highlight={
+                          live &&
+                          turn.id === latestTurn.id &&
+                          group.item.id === lastItem?.id &&
+                          !group.item.questions?.length
+                        }
                         agentMessageTitle={
                           group.item.sessionMessage
                             ? agentMessageTitles.get(
@@ -876,6 +896,11 @@ function ConversationContent({
                       <ActivityGroup
                         key={group.key}
                         items={group.items}
+                        highlight={
+                          live &&
+                          turn.id === latestTurn.id &&
+                          group.items.at(-1)?.id === lastItem?.id
+                        }
                         live={live && turn.id === latestTurn.id}
                       >
                         {group.items.map((item) => (
@@ -945,9 +970,11 @@ function ConversationContent({
                       <strong>{t(`conversation:${recovery}`)}</strong>
                       <p>
                         {t(
-                          recovery === 'turnLimit'
+                          recovery === 'turnLimit' || recovery === 'contextFull'
                             ? 'conversation:limitHelp'
-                            : 'conversation:callHelp',
+                            : recovery === 'missingCall'
+                              ? 'conversation:callHelp'
+                              : 'conversation:' + recovery + 'Help',
                         )}
                       </p>
                       {onHandoff && (
@@ -976,6 +1003,29 @@ function ConversationContent({
                 </section>
               ))
             )}
+            {thread &&
+              online &&
+              turnLimit > 0 &&
+              latestTurn?.status === 'completed' &&
+              turnOffset + turns.length >= turnLimit - Math.ceil(turnLimit * 0.1) && (
+                <div role="status" className="turn-reminder">
+                  <span>
+                    {t('conversation:turnReminderCount', {
+                      n: turnOffset + turns.length,
+                      limit: turnLimit,
+                    })}
+                  </span>
+                  {onHandoff && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onHandoff(handoffDraft(thread, 'turnReminder'))}
+                    >
+                      {t('conversation:handoff')}
+                    </Button>
+                  )}
+                </div>
+              )}
             {unbound.map((item) => (
               <Item
                 key={item.clientId ?? item.id}

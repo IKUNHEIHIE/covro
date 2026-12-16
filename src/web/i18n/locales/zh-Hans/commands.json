@@ -194,5 +194,12 @@
   "loopAdaptive": "自适应间隔",
   "loopDeciding": "本轮结束后决定下次时间",
   "loopReason_invalid_decision": "本轮未给出有效的调度结果",
-  "loopReason_run_failed": "本轮未成功结束"
+  "loopReason_run_failed": "本轮未成功结束",
+  "diff_history": "提交历史",
+  "gitHistory": "Git 提交历史",
+  "gitBranches": "分支",
+  "gitCurrentBranch": "当前分支",
+  "gitCommits": "最近提交",
+  "gitEmptySubject": "（无说明）",
+  "gitNoCommits": "暂无提交。"
 }

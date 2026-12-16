@@ -224,3 +224,37 @@ it('keeps saved tool output out of a paginated snapshot and reads it by item', a
   const full = await codex.readThread(source.id);
   expect(full.turns.at(-1)?.items[0]).toMatchObject({ output: 'x'.repeat(4000) });
 });
+
+it('reads search previews without opening sessions or subscribing to them', async () => {
+  const resource = harness();
+  cleanups.push(resource.close);
+  const adapter = new CodexAdapter({
+    binary: process.execPath,
+    args: [
+      '--import',
+      'tsx',
+      resolve('tests/fixtures/app-server.ts'),
+      '--options',
+      JSON.stringify({
+        paginated: true,
+        history: { turns: 16, itemsPerTurn: 2, itemBytes: 500 },
+      }),
+    ],
+  });
+  cleanups.push(() => adapter.stop());
+  await adapter.start();
+  const created = await adapter.createThread(resource.project);
+  const service = new GatewayService({
+    store: resource.store,
+    projects: resource.projects,
+    codex: adapter,
+  });
+  const first = await service.historyPreview(created.id);
+  expect(first.turns).toHaveLength(12);
+  expect(first.history?.olderCursor).toBeTruthy();
+  const second = await service.historyPreview(created.id, first.history!.olderCursor!);
+  expect(second.turns).toHaveLength(4);
+  expect(service.projection.get(created.id)).toBeUndefined();
+  expect(resource.store.getThreadLink(created.id)).toBeFalsy();
+  expect(first).not.toHaveProperty('cwd');
+});

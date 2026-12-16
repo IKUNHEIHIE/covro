@@ -6,7 +6,7 @@
   "browser_notifications": "浏览器通知",
   "send_test_notification": "发送测试通知",
   "background_notifications_and_sleeping_tabs": "后台通知与页面休眠",
-  "keep_this_page_and_browser_open_background_tabs": "通知依赖页面在线，请保持页面与浏览器运行。本功能不使用 Web Push；页面被冻结、回收或关闭期间，无法保证及时通知。恢复后会同步结果与未读提示，不补发历史通知。",
+  "keep_this_page_and_browser_open_background_tabs": "页面在线时可接收浏览器通知。在此启用 Web Push 后，关闭页面仍可接收通用的任务完成和审批提醒。推送受浏览器支持及推送服务可用性影响，通知不包含任务正文。",
   "keep_this_site_active": "如何让本站保持活跃",
   "chrome_settings_performance_always_keep_these_sites_active": "Chrome：设置 → 性能 → 始终保持这些网站活跃，添加本站。",
   "settings_instructions": "设置说明",
@@ -46,5 +46,18 @@
   "delivery_error_permission": "通知权限已被撤销，请在浏览器站点设置中重新允许通知。",
   "delivery_error_delivery": "通知发送失败，请检查浏览器与系统通知设置后重试。页内状态与未读提示仍然可用。",
   "test_submitted": "通知已提交给浏览器，请查看系统通知栏。",
-  "open_source_session": "打开来源会话"
+  "open_source_session": "打开来源会话",
+  "install_title": "安装 Covro",
+  "install_button": "安装应用",
+  "installed": "Covro 已安装到此设备。",
+  "install_ios": "在 Safari 中打开「分享」，然后选择「添加到主屏幕」。",
+  "install_menu": "在浏览器菜单中选择安装 Covro 或添加到主屏幕。",
+  "web_push": "通过 Web Push 在后台通知",
+  "web_push_description": "页面关闭时也可收到任务完成和审批提醒。浏览器会在此 Covro 实例保存加密后的推送订阅。",
+  "web_push_enable": "启用 Web Push",
+  "web_push_disable": "关闭 Web Push",
+  "web_push_waiting": "正在设置 Web Push…",
+  "web_push_unsupported": "当前浏览器不支持 Web Push。页面在线时仍可接收浏览器通知。",
+  "push_enable_failed": "无法启用 Web Push。请检查连接后重试。",
+  "push_disable_failed": "无法从此实例移除推送订阅，请重试。"
 }

@@ -89,6 +89,7 @@ import type {
   StartReviewInput,
   SteerInput,
   SystemInfo,
+  HistoryPreview,
   ThreadPage,
   ThreadSummary,
   ThreadSummaryPage,
@@ -104,8 +105,12 @@ import {
   type OperationRow,
 } from './db/operations.js';
 import { EventHub } from './events.js';
+import { WorkspaceTools } from './db/workspace-tools.js';
+import type { TextTarget } from '../shared/workspace-tools.js';
 import { TurnUsageStore } from './db/turn-usage.js';
 import { ThreadNotifications } from './db/thread-notifications.js';
+import { PushSubscriptions, type PushSubscriptionInput } from './db/push-subscriptions.js';
+import type { NotificationDestination } from '../shared/notification-destination.js';
 import { TurnCompletionReads } from './db/turn-completion-reads.js';
 import { Projection, isActive, isTerminal } from './projection.js';
 import { ProjectRegistry } from './projects.js';
@@ -218,8 +223,10 @@ export class GatewayService {
   readonly events: EventHub;
   readonly projection: Projection;
   private readonly store: OperationStore;
+  private readonly workspaceTools: WorkspaceTools;
   private readonly turnUsage: TurnUsageStore;
   private readonly threadNotifications: ThreadNotifications;
+  private readonly pushSubscriptions: PushSubscriptions;
   private readonly turnCompletionReads: TurnCompletionReads;
   private readonly questionTracking: QuestionTrackingStore;
   private readonly questionHistories = new Map<string, QuestionHistory>();
@@ -268,8 +275,16 @@ export class GatewayService {
       this.logger.child({ component: 'preview_access' }),
     );
     this.sessionMessages = new SessionMessageStore(this.store.database);
+    this.workspaceTools = new WorkspaceTools(
+      this.store.database,
+      this.logger.child({ component: 'workspace_tools' }),
+    );
     this.turnUsage = new TurnUsageStore(this.store.database);
     this.threadNotifications = new ThreadNotifications(this.store.database);
+    this.pushSubscriptions = new PushSubscriptions(
+      this.store.database,
+      this.logger.child({ component: 'web_push' }),
+    );
     this.turnCompletionReads = new TurnCompletionReads(this.store.database);
     this.questionTracking = new QuestionTrackingStore(
       this.store.database,
@@ -385,6 +400,26 @@ export class GatewayService {
 
   getProjectGithubRepository(projectId: string) {
     return this.projectGithubRepositories.refresh(projectId);
+  }
+
+  private textScope({ kind, projectId, threadId }: TextTarget) {
+    if (kind === 'memory' && (projectId === null || threadId))
+      throw new AppError('VALIDATION_FAILED', 'Select a project', 400);
+    const root = projectId === null ? null : this.projects.get(projectId).canonicalRoot;
+    if (threadId && this.sessionWorkspace(threadId).projectId !== projectId)
+      throw new AppError('PROJECT_OWNERSHIP', 'Session moved', 403);
+    return JSON.stringify([kind, projectId, root, threadId ?? null]);
+  }
+  workspaceText(target: TextTarget) {
+    return this.workspaceTools.read(this.textScope(target));
+  }
+  saveWorkspaceText(target: TextTarget & { revision: number; text: string; enabled?: boolean }) {
+    if (this.maintenance) throw this.maintenanceError();
+    return this.workspaceTools.save(this.textScope(target), target.kind, target);
+  }
+  modelMetrics(projectId: string | null, since = 0) {
+    if (projectId !== null) this.projects.get(projectId);
+    return this.workspaceTools.metrics(projectId, since);
   }
 
   async getProjectDiff(projectId: string) {
@@ -1239,6 +1274,28 @@ export class GatewayService {
     this.publishThread(threadId);
   }
 
+  pushPublicKey() {
+    return this.pushSubscriptions.publicKey();
+  }
+
+  savePushSubscription(input: PushSubscriptionInput) {
+    return this.pushSubscriptions.save(input);
+  }
+
+  removePushSubscription(endpoint: string) {
+    return { removed: this.pushSubscriptions.remove(endpoint) };
+  }
+
+  private pushAlert(destination: NotificationDestination, kind: 'completion' | 'attention') {
+    void this.pushSubscriptions.send(destination, kind).catch((error) =>
+      this.logger.warn('web_push.dispatch_failed', {
+        threadId: destination.threadId,
+        kind,
+        ...errorFields(error),
+      }),
+    );
+  }
+
   async readTurnCompletion(threadId: string, turnId: string): Promise<ThreadMutationResult> {
     await this.loadThread(threadId);
     const thread = this.projection.get(threadId)!;
@@ -1764,6 +1821,51 @@ export class GatewayService {
     return {
       data: this.detailThreadView(thread),
       cursor: this.events.cursor(),
+    };
+  }
+
+  /** Read saved text without acquiring a thread, tracking messages or changing live state. */
+  async historyPreview(threadId: string, cursor?: string): Promise<HistoryPreview> {
+    if (cursor !== undefined && (!cursor || cursor.length > 8192))
+      throw new AppError('VALIDATION_FAILED', 'Invalid history cursor', 400);
+    this.ensureReady();
+    const owner = (thread: ThreadView) => {
+      if (thread.id !== threadId)
+        throw new AppError('PROJECT_OWNERSHIP', 'Mismatched session', 403);
+      const link = this.store.getThreadLink(threadId);
+      return link
+        ? this.workspaces.assertOwnership(link.projectId, thread.cwd, threadId)
+        : this.workspaces.findOwner(thread.cwd, threadId);
+    };
+    const metadata = await this.codex.readThreadMetadata(threadId);
+    const { projectId } = owner(metadata);
+    if (cursor && !this.codex.readThreadPage)
+      throw new AppError('HISTORY_UNAVAILABLE', 'Pagination unavailable', 409);
+    const page = await (this.codex.readThreadPage?.(threadId, cursor, { deferOutput: true }) ??
+      this.codex.readThread(threadId));
+    if (owner(page).projectId !== projectId)
+      throw new AppError('PROJECT_OWNERSHIP', 'Session moved', 403);
+    return {
+      id: threadId,
+      projectId,
+      archived: page.archived ?? metadata.archived,
+      history: page.history,
+      historyTruncated: page.historyTruncated,
+      turns: this.turnUsage
+        .restore(threadId, page.turns)
+        .map(({ id, status, durationMs, totalTokens, error, items }) => ({
+          id,
+          status,
+          durationMs,
+          totalTokens,
+          error,
+          items: items.map(({ text, command, error, changes }) => ({
+            text,
+            command,
+            error,
+            changes: changes?.map(({ path }) => ({ path })),
+          })),
+        })),
     };
   }
 
@@ -3090,6 +3192,17 @@ export class GatewayService {
                 input.clientOperationId,
               )
           : undefined;
+      const memory =
+        thread.projectId !== null &&
+        message.text &&
+        !input.taskKind &&
+        !retry &&
+        !parseQuestionReplies(message.text)
+          ? this.workspaceText({ kind: 'memory', projectId: thread.projectId })
+          : undefined;
+      const modelPrompt = memory?.enabled
+        ? '[Project context]\n' + memory.text + '\n[/Project context]\n\n' + message.text
+        : message.text;
       const attachments = this.claimAttachments(threadId, input);
       this.store.dispatch(
         input.clientOperationId,
@@ -3135,7 +3248,7 @@ export class GatewayService {
       const turn = await this.codex.startTurn(
         threadId,
         ownership.cwd,
-        adaptive && message.text ? adaptiveLoopPrompt(message.text) : message.text,
+        adaptive && modelPrompt ? adaptiveLoopPrompt(modelPrompt) : modelPrompt,
         input.settings,
         input.images,
         skills.length ? skills : undefined,
@@ -4684,7 +4797,20 @@ export class GatewayService {
         }
       }
       const newCompletion = !previous || !isTerminal(previous.status);
-      if (isTerminal(event.turn.status)) this.turnUsage.save(thread.id, event.turn);
+      if (isTerminal(event.turn.status)) {
+        this.turnUsage.save(thread.id, event.turn);
+        if (newCompletion) {
+          try {
+            this.workspaceTools.record(thread, event.turn);
+          } catch (error) {
+            this.logger.warn('workspace.metrics_failed', {
+              threadId: thread.id,
+              turnId: event.turn.id,
+              ...errorFields(error),
+            });
+          }
+        }
+      }
       this.projection.turn(thread.id, event.turn);
       // Preview changes do not have a dedicated notification. Read the upstream
       // title at turn boundaries, including the first prompt of a new thread.
@@ -4727,6 +4853,11 @@ export class GatewayService {
               title: thread.title,
               status: event.turn.status as 'completed' | 'failed' | 'interrupted',
             });
+            if (!this.threadNotifications.isMuted(thread.id))
+              this.pushAlert(
+                { threadId: thread.id, projectId: scopeKey(thread.projectId) },
+                'completion',
+              );
           } catch {
             // Removed or unavailable projects must not disclose completion metadata.
           }
@@ -4752,12 +4883,24 @@ export class GatewayService {
 
   private publishNewAttention(threadId: string, previous: Set<string>): void {
     try {
-      for (const request of this.getThreadAttention(threadId))
-        if (!previous.has(attentionKey(request)))
+      for (const request of this.getThreadAttention(threadId)) {
+        if (!previous.has(attentionKey(request))) {
+          const muted = this.threadNotifications.isMuted(threadId);
           this.events.publishAttention({
             ...request,
-            ...(this.threadNotifications.isMuted(threadId) && { notificationsMuted: true }),
+            ...(muted && { notificationsMuted: true }),
           });
+          if (!muted)
+            this.pushAlert(
+              {
+                threadId,
+                projectId: scopeKey(request.projectId),
+                target: request.target,
+              },
+              'attention',
+            );
+        }
+      }
     } catch {
       // Removed or unavailable projects must not disclose request metadata.
     }

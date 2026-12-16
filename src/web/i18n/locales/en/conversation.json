@@ -161,5 +161,16 @@
   "delete_failed": "Delete",
   "resend_message": "Send",
   "add_to_current_task": "Add to current task",
-  "remove_failed_attachment": "Remove {{name}}"
+  "remove_failed_attachment": "Remove {{name}}",
+  "contextFull": "Context window full",
+  "quota": "Usage quota exhausted",
+  "quotaHelp": "Check usage and the quota reset time before continuing.",
+  "authentication": "Provider authentication failed",
+  "authenticationHelp": "Check provider sign-in on the Covro host.",
+  "rateLimited": "Provider rate limit reached",
+  "rateLimitedHelp": "Wait for the provider’s limit to reset before retrying.",
+  "networkFailure": "Upstream connection interrupted",
+  "networkFailureHelp": "Review completed actions and file changes before continuing.",
+  "turnReminder": "Turn reminder",
+  "turnReminderCount": "{{n}} turns so far. Your target is {{limit}}."
 }

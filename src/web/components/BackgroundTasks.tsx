@@ -9,16 +9,22 @@ import { Button } from './ui/button';
 import { Icon } from './Icon';
 import { ControlHint } from './ControlHint';
 import { CommandDialog } from './CommandDialog';
+import { WorkspaceTools, type ToolProps } from './WorkspaceTools';
+import { TaskBoard, type BoardProps } from './TaskBoard';
 import { LoopTasks } from './LoopTasks';
 import './background-tasks.css';
 
 export function BackgroundTasks({
+  board,
+  tools,
   tasks,
   onDetails,
   runLoop,
   loopControlsDisabled,
   onOpenLoopThread,
 }: {
+  board: BoardProps;
+  tools?: ToolProps;
   tasks: BackgroundTaskState;
   onDetails: (id: string) => void;
   runLoop: RunLoopOperation;
@@ -26,7 +32,7 @@ export function BackgroundTasks({
   onOpenLoopThread: (task: SessionLoopTask) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [section, setSection] = useState<'clones' | 'loops'>('clones');
+  const [section, setSection] = useState<'clones' | 'loops' | 'board' | 'tools'>('clones');
   const running = tasks.jobs.filter(cloneRunning).length;
   const details = (id: string) => {
     setOpen(false);
@@ -55,12 +61,21 @@ export function BackgroundTasks({
         </Button>
       </ControlHint>
       <CommandDialog
+        wide={section === 'board' || section === 'tools'}
         portal
         open={open}
         title={t('sidebar:background_tasks')}
         onClose={() => setOpen(false)}
       >
         <div className="background-task-sections" role="group" aria-label={t('sidebar:tasks')}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={section === 'board'}
+            onClick={() => setSection('board')}
+          >
+            {t('sidebar:board')}
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -79,8 +94,38 @@ export function BackgroundTasks({
           >
             {t('sidebar:loop_tasks')}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!tools}
+            aria-pressed={section === 'tools'}
+            onClick={() => setSection('tools')}
+          >
+            {t('workspace:tools')}
+          </Button>
         </div>
-        {open && section === 'loops' ? (
+        {open && section === 'tools' ? (
+          tools ? (
+            <WorkspaceTools
+              key={JSON.stringify([tools.projectId, tools.threadId])}
+              {...tools}
+              insert={(text) => {
+                tools.insert(text);
+                setOpen(false);
+              }}
+            />
+          ) : (
+            <p>{t('workspace:syncError')}</p>
+          )
+        ) : open && section === 'board' ? (
+          <TaskBoard
+            {...board}
+            onSelect={(thread) => {
+              setOpen(false);
+              board.onSelect(thread);
+            }}
+          />
+        ) : open && section === 'loops' ? (
           <LoopTasks
             run={runLoop}
             controlsDisabled={loopControlsDisabled}

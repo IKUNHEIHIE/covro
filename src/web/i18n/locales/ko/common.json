@@ -6,6 +6,7 @@
   "on": "켜짐",
   "off": "꺼짐",
   "saving": "저장 중…",
+  "sending": "전송 중…",
   "project_directory_unavailable": "프로젝트 디렉터리를 사용할 수 없습니다",
   "sessions": "세션",
   "loading_session": "세션 불러오는 중…",

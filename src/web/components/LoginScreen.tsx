@@ -22,8 +22,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
         return;
       }
       const payload = (await response.json().catch(() => undefined)) as
-        | { error?: { message?: string } }
-        | undefined;
+        { error?: { message?: string } } | undefined;
       setError(payload?.error?.message ?? `登录失败（HTTP ${response.status}）`);
       setPassword('');
     } catch {

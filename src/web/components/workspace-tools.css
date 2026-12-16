@@ -1,0 +1,89 @@
+.workspace-tools {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.tools-grid > section {
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.tools-grid h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.tools-grid p,
+.tools-grid label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 6px 0 12px;
+}
+.tools-grid pre {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  background: var(--accent-soft);
+  padding: 10px;
+  border-radius: 8px;
+}
+.tools-grid .project-memory textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  font: inherit;
+}
+.tools-grid label,
+.tools-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tools-grid input[type='number'] {
+  width: 110px;
+}
+.tools-grid select {
+  font: inherit;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px;
+}
+.model-stats article {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.model-stats dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  font-size: 13px;
+}
+.model-stats dd {
+  text-align: end;
+  margin: 0;
+}
+.turn-reminder {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .tools-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

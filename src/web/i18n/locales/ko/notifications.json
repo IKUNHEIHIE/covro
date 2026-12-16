@@ -6,7 +6,7 @@
   "browser_notifications": "브라우저 알림",
   "send_test_notification": "테스트 알림 보내기",
   "background_notifications_and_sleeping_tabs": "백그라운드 알림 및 탭 절전",
-  "keep_this_page_and_browser_open_background_tabs": "알림을 받으려면 페이지가 온라인 상태여야 합니다. 페이지와 브라우저를 계속 실행해 두세요. Web Push를 사용하지 않으므로 페이지가 동결, 삭제 또는 종료된 동안 알림이 누락될 수 있습니다. 돌아오면 결과와 읽지 않음 표시가 동기화되지만 이전 알림은 다시 보내지 않습니다.",
+  "keep_this_page_and_browser_open_background_tabs": "페이지가 온라인일 때 브라우저 알림을 받을 수 있습니다. 여기서 Web Push를 사용 설정하면 페이지를 닫아도 작업 완료와 승인에 대한 일반 알림을 받습니다. 브라우저와 푸시 서비스 지원 여부에 따라 전달되며 알림에 작업 내용은 포함되지 않습니다.",
   "keep_this_site_active": "이 사이트를 활성 상태로 유지하는 방법",
   "chrome_settings_performance_always_keep_these_sites_active": "Chrome: 설정 → 성능 → 항상 활성 상태로 유지할 사이트에 이 사이트를 추가하세요.",
   "settings_instructions": "설정 안내",
@@ -46,5 +46,18 @@
   "delivery_error_permission": "알림 권한이 취소되었습니다. 브라우저 사이트 설정에서 알림을 다시 허용하세요.",
   "delivery_error_delivery": "알림을 보내지 못했습니다. 브라우저와 시스템 알림 설정을 확인한 후 다시 시도하세요. 페이지 내 상태와 읽지 않음 표시는 계속 사용할 수 있습니다.",
   "test_submitted": "브라우저에 알림을 전달했습니다. 시스템 알림 센터를 확인하세요.",
-  "open_source_session": "세션 열기"
+  "open_source_session": "세션 열기",
+  "install_title": "Covro 설치",
+  "install_button": "앱 설치",
+  "installed": "이 기기에 Covro가 설치되어 있습니다.",
+  "install_ios": "Safari에서 공유를 열고 홈 화면에 추가를 선택하세요.",
+  "install_menu": "브라우저 메뉴에서 Covro 설치 또는 홈 화면에 추가를 선택하세요.",
+  "web_push": "Web Push 백그라운드 알림",
+  "web_push_description": "페이지를 닫아도 작업 완료와 승인 알림을 받습니다. 암호화된 푸시 구독은 이 Covro 인스턴스에 저장됩니다.",
+  "web_push_enable": "Web Push 사용",
+  "web_push_disable": "Web Push 끄기",
+  "web_push_waiting": "Web Push 설정 중…",
+  "web_push_unsupported": "이 브라우저는 Web Push를 지원하지 않습니다. 페이지가 온라인일 때는 브라우저 알림을 받을 수 있습니다.",
+  "push_enable_failed": "Web Push를 사용 설정할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "push_disable_failed": "이 인스턴스에서 푸시 구독을 삭제하지 못했습니다. 다시 시도하세요."
 }

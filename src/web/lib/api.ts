@@ -18,6 +18,7 @@ import type {
   CloneProjectInput,
   SystemInfo,
   ThreadMutationResult,
+  HistoryPreview,
   ThreadSummaryPage,
   ThreadView,
 } from '../../shared/types';
@@ -181,6 +182,12 @@ export const api = {
       undefined,
       signal,
     ),
+  historyPreview: (id: string, cursor: string | undefined, signal: AbortSignal) =>
+    request<HistoryPreview>(
+      `/api/threads/${encodeURIComponent(id)}/history-preview${cursor ? '?' + new URLSearchParams({ cursor }) : ''}`,
+      undefined,
+      signal,
+    ),
   threadHistory: (threadId: string, cursor: string, signal: AbortSignal) =>
     request<ThreadView>(
       `/api/threads/${encodeURIComponent(threadId)}/history?${new URLSearchParams({ cursor })}`,
@@ -199,4 +206,9 @@ export const api = {
     request<TextFile>(localPreviewUrl(threadId, path), undefined, signal),
   operation: (id: string) => request<Operation>(`/api/operations/${encodeURIComponent(id)}`),
   submit: (path: string, body: object) => request<Operation>(path, body),
+  pushPublicKey: () => request<{ publicKey: string }>('/api/push/public-key'),
+  savePushSubscription: (input: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ enabled: boolean }>('/api/push/subscription', input),
+  removePushSubscription: (endpoint: string) =>
+    request<{ removed: boolean }>('/api/push/unsubscribe', { endpoint }),
 };

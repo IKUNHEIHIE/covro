@@ -1,10 +1,5 @@
-import type { AttentionTarget } from '../../shared/types';
-
-export interface NotificationDestination {
-  threadId: string;
-  projectId: string;
-  target?: AttentionTarget;
-}
+import type { NotificationDestination } from '../../shared/notification-destination';
+export type { NotificationDestination } from '../../shared/notification-destination';
 
 const fragment = '#notification=';
 const identifier = (value: unknown): value is string =>

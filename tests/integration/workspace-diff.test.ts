@@ -52,6 +52,9 @@ it('separates staged, unstaged and untracked content without creating a model ta
   );
   expect(value.untracked.find((f) => f.path === 'binary.bin')?.diff).toContain('Binary files');
   expect(value.truncated).toBe(false);
+  expect(value.repository.branch).toBe('main');
+  expect(value.repository.branches).toContainEqual({ name: 'main', commit: expect.any(String) });
+  expect(value.repository.commits[0]).toMatchObject({ subject: 'baseline' });
   expect(ctx.codex.starts).toBe(0);
   const created = await ctx.service.createThread('project', { clientOperationId: operationId() });
   ctx.codex.ready = false;

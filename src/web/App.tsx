@@ -69,6 +69,7 @@ import { useUpdates } from './hooks/useUpdates';
 import { useShell } from './hooks/useShell';
 import { useCompactHeader } from './hooks/useCompactHeader';
 import { useMobileInputViewport } from './hooks/useMobileInputViewport';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { usesMobileInput } from './lib/mobile-input';
 import { ShellPanel } from './components/ShellPanel';
 import { DevPreview } from './components/DevPreview';
@@ -116,6 +117,7 @@ function WorkspaceLayout({
 
 export function App() {
   useInterfaceLocale();
+  const pwaInstall = usePwaInstall();
   const workspace = useWorkspace();
   const diagnosticThreads = useMemo(
     () => Object.values(workspace.projectThreads).flatMap((page) => page.data),
@@ -144,6 +146,14 @@ export function App() {
   const diagnosticsTrigger = useRef<HTMLButtonElement>(null);
   const diagnosticsReturn = useRef<HTMLElement | null>(null);
   const shellTrigger = useRef<HTMLButtonElement>(null);
+  const getTextRef = useRef<(() => string) | null>(null);
+  const [turnLimit, setTurnLimit] = useState(() => {
+    try {
+      return Number(localStorage.getItem('covro.turnReminder') ?? 0);
+    } catch {
+      return 0;
+    }
+  });
   const insertRef = useRef<((key: string, text: string) => boolean) | null>(null);
   const insertText = (key: string, text: string) => {
     if (!insertRef.current?.(key, text)) window.alert(t('conversation:insertTooLong'));
@@ -887,6 +897,45 @@ export function App() {
           <>
             <div className="navigation-tasks">
               <BackgroundTasks
+                tools={
+                  !offline &&
+                  !historyForbidden &&
+                  !workspace.restoringSelection &&
+                  (!workspace.selectedId || thread) &&
+                  (project?.available || workspace.projectId === UNASSIGNED_SCOPE)
+                    ? {
+                        projectId:
+                          workspace.projectId === UNASSIGNED_SCOPE ? null : workspace.projectId,
+                        projectName: project?.name ?? t('common:unassigned'),
+                        threadId: thread?.id,
+                        getText: () => getTextRef.current?.() ?? '',
+                        insert: (value) => {
+                          insertText(workspace.draftKey, value);
+                          setSidebarOpen(false);
+                        },
+                        limit: turnLimit,
+                        setLimit: (value) => {
+                          setTurnLimit(value);
+                          try {
+                            localStorage.setItem('covro.turnReminder', String(value));
+                          } catch {
+                            /* browser storage disabled */
+                          }
+                        },
+                      }
+                    : undefined
+                }
+                board={{
+                  threads: workspace.authRequired ? [] : diagnosticThreads,
+                  current: offline || historyForbidden || history.cached ? undefined : loadedThread,
+                  projects: workspace.projects,
+                  offline: offline || workspace.authRequired,
+                  onSelect: (entry) => {
+                    workspace.setArchiveView(Boolean(entry.archived));
+                    setSidebarOpen(false);
+                    void workspace.selectThread(entry.id, scopeKey(entry.projectId));
+                  },
+                }}
                 tasks={backgroundTasks}
                 runLoop={runLoop}
                 loopControlsDisabled={loopControlsDisabled}
@@ -1320,6 +1369,7 @@ export function App() {
                 ? (text) => insertText(workspace.draftKey, text)
                 : undefined
             }
+            turnLimit={turnLimit}
             onHandoff={
               thread &&
               thread.id === history.thread?.id &&
@@ -1603,6 +1653,7 @@ export function App() {
           )}
           <Composer
             offline={offline || !system?.ready}
+            getTextRef={getTextRef}
             insertRef={insertRef}
             focusRequest={composerFocusRequest}
             skillsRequest={skillsRequest}
@@ -1768,6 +1819,7 @@ export function App() {
         offline={offline}
         backupsAvailable
         notifications={workspace.notifications}
+        pwaInstall={pwaInstall}
         updates={updates}
       />
     </WorkspaceLayout>

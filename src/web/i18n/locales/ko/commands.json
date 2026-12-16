@@ -194,5 +194,12 @@
   "loopAdaptive": "자동 조정 간격",
   "loopDeciding": "이 턴이 끝난 뒤 다음 실행 결정",
   "loopReason_invalid_decision": "유효한 일정 결정이 반환되지 않았습니다",
-  "loopReason_run_failed": "이번 실행이 정상적으로 끝나지 않았습니다"
+  "loopReason_run_failed": "이번 실행이 정상적으로 끝나지 않았습니다",
+  "diff_history": "기록",
+  "gitHistory": "Git 기록",
+  "gitBranches": "브랜치",
+  "gitCurrentBranch": "현재 브랜치",
+  "gitCommits": "최근 커밋",
+  "gitEmptySubject": "(메시지 없음)",
+  "gitNoCommits": "커밋이 없습니다."
 }

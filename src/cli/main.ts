@@ -47,7 +47,8 @@ export function parseArguments(args: string[]) {
   }
   const [command = 'start', subcommand, backupId] = positional;
   if (
-    positional.length > (command === 'backup' ? 3 : ['service', 'update', 'auth'].includes(command) ? 2 : 1)
+    positional.length >
+    (command === 'backup' ? 3 : ['service', 'update', 'auth'].includes(command) ? 2 : 1)
   )
     throw new Error('Too many arguments');
   if (Object.keys(logQuery).length && command !== 'logs')

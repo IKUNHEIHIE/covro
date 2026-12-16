@@ -465,11 +465,11 @@ function complete(
     .filter((input) => input.type === 'text')
     .map((input) => input.text)
     .join(' ')
-    .match(/\[context-usage:(full|zero|partial|no-window)\]/)?.[1];
+    .match(/\[context-usage:(full|zero|partial|no-window|high)\]/)?.[1];
   if (usageScenario) {
     const last = {
-      totalTokens: 50_000,
-      inputTokens: 48_000,
+      totalTokens: usageScenario === 'high' ? 180_000 : 50_000,
+      inputTokens: usageScenario === 'high' ? 178_000 : 48_000,
       cachedInputTokens: 32_000,
       cacheWriteInputTokens: 1_000,
       outputTokens: 2_000,
@@ -1131,7 +1131,13 @@ function commandOutputScenario(thread: Thread, turn: Turn, truncated: boolean): 
 }
 
 /** Real protocol events for long, independent activities and streamed rerenders. */
-function activityScenario(thread: Thread, turn: Turn, streaming: boolean, mixed = false): void {
+function activityScenario(
+  thread: Thread,
+  turn: Turn,
+  streaming: boolean,
+  mixed = false,
+  pause = false,
+): void {
   const finishedItem = (item: ThreadItem) => {
     turn.items.push(item);
     notify({
@@ -1230,6 +1236,22 @@ function activityScenario(thread: Thread, turn: Turn, streaming: boolean, mixed 
       method: 'item/completed',
       params: { threadId: thread.id, turnId: turn.id, item: first, completedAtMs: Date.now() },
     });
+    if (pause) {
+      finishes.set(
+        turn.id,
+        setTimeout(() => {
+          if (turn.status !== 'inProgress') return;
+          message('第一段回复。\n\n正在整理结果。', 'final_answer');
+          finishes.set(
+            turn.id,
+            setTimeout(() => {
+              if (turn.status === 'inProgress') complete(thread, turn);
+            }, 3500),
+          );
+        }, 4000),
+      );
+      return;
+    }
     file('src/activity-summary.ts');
     message('第一轮检查完成。下面单独运行构建并检查另一处文件变更。');
     const second = command(randomUUID(), thread.cwd);
@@ -3027,6 +3049,7 @@ function receive(request: ClientRequest): void {
       else if (prompt.includes('[sticky-prompt]') || prompt.includes('[sticky-prompt-stream]'))
         stickyPromptReply(thread, turn, prompt.includes('[sticky-prompt-stream]'));
       else if (
+        prompt.includes('[activity-pause]') ||
         prompt.includes('[activity-collapse]') ||
         prompt.includes('[activity-stream]') ||
         prompt.includes('[activity-mixed]')
@@ -3036,6 +3059,7 @@ function receive(request: ClientRequest): void {
           turn,
           prompt.includes('[activity-stream]'),
           prompt.includes('[activity-mixed]'),
+          prompt.includes('[activity-pause]'),
         );
       else if (prompt.includes('[activity-retry]'))
         activityRetryScenario(thread, turn, prompt.includes('[turn-failure]'));

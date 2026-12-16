@@ -194,5 +194,12 @@
   "loopAdaptive": "間隔を自動調整",
   "loopDeciding": "このターンの終了後に次回を決定",
   "loopReason_invalid_decision": "有効なスケジュールの判断が得られませんでした",
-  "loopReason_run_failed": "このターンは正常に終了しませんでした"
+  "loopReason_run_failed": "このターンは正常に終了しませんでした",
+  "diff_history": "履歴",
+  "gitHistory": "Git 履歴",
+  "gitBranches": "ブランチ",
+  "gitCurrentBranch": "現在のブランチ",
+  "gitCommits": "最近のコミット",
+  "gitEmptySubject": "（説明なし）",
+  "gitNoCommits": "コミットはありません。"
 }

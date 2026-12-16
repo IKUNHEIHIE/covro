@@ -2,13 +2,32 @@ import { Switch } from './ui/switch';
 import { displayMessage } from '../i18n/messages';
 import { t } from '../i18n';
 
-import { Bell } from 'lucide-react';
+import { Bell, Download, Smartphone } from 'lucide-react';
 import type { BrowserNotifications } from '../hooks/useBrowserNotifications';
+import type { PwaInstallState } from '../hooks/usePwaInstall';
 import { Button } from './ui/button';
 
-export function NotificationSettings({ notifications }: { notifications: BrowserNotifications }) {
-  const { enabled, access, requesting, error, ready, initializing, testing, testResult } =
-    notifications;
+export function NotificationSettings({
+  notifications,
+  pwaInstall,
+}: {
+  notifications: BrowserNotifications;
+  pwaInstall: PwaInstallState;
+}) {
+  const {
+    enabled,
+    access,
+    requesting,
+    error,
+    ready,
+    initializing,
+    testing,
+    testResult,
+    pushReady,
+    pushBusy,
+    pushSupported,
+    enablePush,
+  } = notifications;
   const active = enabled && access === 'granted';
   const status = {
     default: t('notifications:permission_not_granted'),
@@ -44,11 +63,54 @@ export function NotificationSettings({ notifications }: { notifications: Browser
           aria-labelledby="notification-dialog-title"
           checked={active}
           aria-describedby="notification-permission-help"
-          disabled={requesting || (unavailable && !enabled)}
+          disabled={requesting || pushBusy || (unavailable && !enabled)}
           onCheckedChange={() => void notifications.toggle()}
         />
       </div>
       <p>{t('notifications:events_description')}</p>
+      {enabled && access === 'granted' && (
+        <section className="push-control" aria-labelledby="push-control-title">
+          <div>
+            <strong id="push-control-title">{t('notifications:web_push')}</strong>
+            <p>{t('notifications:web_push_description')}</p>
+          </div>
+          {!pushSupported ? (
+            <p role="status">{t('notifications:web_push_unsupported')}</p>
+          ) : (
+            <Button
+              size="sm"
+              variant={pushReady ? 'secondary' : 'default'}
+              disabled={pushBusy || !ready}
+              onClick={() => {
+                if (pushReady) void notifications.disablePush();
+                else void enablePush();
+              }}
+            >
+              {pushBusy
+                ? t('notifications:web_push_waiting')
+                : t(pushReady ? 'notifications:web_push_disable' : 'notifications:web_push_enable')}
+            </Button>
+          )}
+        </section>
+      )}
+      <section className="pwa-install" aria-labelledby="pwa-install-title">
+        <h3 id="pwa-install-title">
+          <Smartphone size={16} aria-hidden />
+          {t('notifications:install_title')}
+        </h3>
+        {pwaInstall.installed ? (
+          <p role="status">{t('notifications:installed')}</p>
+        ) : pwaInstall.available ? (
+          <Button size="sm" variant="secondary" onClick={() => void pwaInstall.install()}>
+            <Download size={15} aria-hidden />
+            {t('notifications:install_button')}
+          </Button>
+        ) : /iPad|iPhone|iPod/.test(navigator.userAgent) ? (
+          <p>{t('notifications:install_ios')}</p>
+        ) : (
+          <p>{t('notifications:install_menu')}</p>
+        )}
+      </section>
       <p id="notification-permission-help" className="notification-help">
         {access === 'denied'
           ? t('notifications:allow_notifications_in_the_browser_s_site_settings')

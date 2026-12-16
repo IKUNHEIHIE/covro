@@ -6,6 +6,7 @@
   "on": "已开启",
   "off": "未开启",
   "saving": "正在保存…",
+  "sending": "发送中…",
   "project_directory_unavailable": "项目目录不可用",
   "sessions": "会话",
   "loading_session": "正在读取会话…",

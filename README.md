@@ -56,10 +56,10 @@ Covro runs in the background. Run `covro stop` to shut it down or `covro --help`
 
 ## ✨ What you can do
 
-- ⏳ **Close the tab while Codex works.** Reopen the session later to read the result or send a follow-up.
-- 🛡️ **Review requests in one place.** Approve or reject commands across sessions without leaving your conversation. For alerts, enable browser notifications and keep the page online.
+- ⏳ **Close the tab while Codex works.** Reopen the session later to read the result or send a follow-up. You can also queue one text message for the next turn while keeping that session open and online.
+- 🛡️ **Review requests in one place.** Approve or reject commands across sessions without leaving your conversation. Enable browser notifications for online alerts, or opt into Web Push for generic task and approval alerts after the page closes.
 - 📖 **Read files alongside the chat.** Open code, diagrams, and [documents](docs/preview-access.md) side by side on desktop or full screen on mobile.
-- 🤝 **Split the work across sessions.** Your [release agent](docs/managed-mcp.md) can ask another session to run the regression suite and report back with a summary of failures.
+- 🤝 **Split the work across sessions.** Your [release agent](docs/managed-mcp.md) can ask another session to run the regression suite and report back with a summary of failures. Open Tasks → Session board to view current session statistics, search unarchived sessions, compare the last three turns of two sessions, and send a separate task to an idle session without replacing the main draft. The Git changes view also shows the current branch and recent commits.
 
 <a id="access-from-another-device"></a>
 
@@ -73,7 +73,7 @@ Covro is for one person and uses your existing Codex login and settings. Command
 
 If you installed Covro globally with npm on macOS or Linux, use **Settings → Updates** to choose stable, beta, or dev. Automatic updates are off by default. Update [Covro](docs/distribution.md) and [Codex CLI](docs/compatibility.md) separately.
 
-[Backups](docs/backups.md) cover only the database and service configuration. Save project files, media attachments, Codex history, and credentials separately. This build uses DB Schema **15**. Check [database compatibility](docs/database.md) before downgrading.
+[Backups](docs/backups.md) cover only the database and service configuration. Save project files, media attachments, Codex history, and credentials separately. This build uses DB Schema **17**. Check [database compatibility](docs/database.md) before downgrading.
 
 <a id="documentation"></a>
 

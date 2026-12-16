@@ -161,5 +161,16 @@
   "delete_failed": "削除",
   "resend_message": "送信",
   "add_to_current_task": "現在のタスクに追加",
-  "remove_failed_attachment": "{{name}} を削除"
+  "remove_failed_attachment": "{{name}} を削除",
+  "contextFull": "コンテキストが上限に達しました",
+  "quota": "使用枠を使い切りました",
+  "quotaHelp": "使用量とリセット時刻を確認してください。",
+  "authentication": "モデルの認証に失敗しました",
+  "authenticationHelp": "Covro ホストでプロバイダーへのログインを確認してください。",
+  "rateLimited": "リクエスト制限に達しました",
+  "rateLimitedHelp": "制限が解除されるまで待ってから再試行してください。",
+  "networkFailure": "上流接続が中断されました",
+  "networkFailureHelp": "完了済みの操作とファイル変更を確認してください。",
+  "turnReminder": "ターン数のお知らせ",
+  "turnReminderCount": "現在 {{n}} ターンです。設定は {{limit}} ターンです。"
 }

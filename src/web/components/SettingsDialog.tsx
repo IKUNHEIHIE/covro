@@ -34,6 +34,7 @@ import { BackupSettings } from './BackupSettings';
 import { SettingsNavigationContext, SettingsSurface } from './SettingsSurface';
 import { UpdateSettings } from './UpdateSettings';
 import type { Updates } from '../hooks/useUpdates';
+import type { PwaInstallState } from '../hooks/usePwaInstall';
 import { Icon } from './Icon';
 import { ControlHint } from './ControlHint';
 
@@ -56,6 +57,7 @@ interface Props {
   system?: SystemInfo;
   offline?: boolean;
   notifications: BrowserNotifications;
+  pwaInstall: PwaInstallState;
 
   page?: SettingsPage;
   onPageChange: (page?: SettingsPage) => void;
@@ -329,7 +331,10 @@ export function SettingsDialog({ page, onPageChange, ...props }: Props) {
                   </label>
                 </section>
                 <ShortcutSettings />
-                <NotificationSettings notifications={props.notifications} />
+                <NotificationSettings
+                  notifications={props.notifications}
+                  pwaInstall={props.pwaInstall}
+                />
               </>
             ) : category === 'ai' ? (
               <>

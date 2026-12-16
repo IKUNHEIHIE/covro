@@ -52,15 +52,7 @@ export function inFileRoots(scope: FileScope, candidate: string): boolean {
 
 interface FilePolicy {
   resolveLocation?: (path: string, scope: FileScope) => Promise<{ path: string; scope: FileScope }>;
-  code:
-    | 'IMAGE'
-    | 'MARKDOWN'
-    | 'JSON'
-    | 'TEXT'
-    | 'VIDEO'
-    | 'AUDIO'
-    | 'VISUALIZATION'
-    | 'DOWNLOAD';
+  code: 'IMAGE' | 'MARKDOWN' | 'JSON' | 'TEXT' | 'VIDEO' | 'AUDIO' | 'VISUALIZATION' | 'DOWNLOAD';
   label: string;
   validatePath: (path: string) => void;
 }

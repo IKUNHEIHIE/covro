@@ -62,6 +62,7 @@ import { IMAGE_TYPES } from '../../shared/images';
 
 interface Props {
   offline: boolean;
+  getTextRef?: React.Ref<() => string>;
   insertRef?: React.Ref<(key: string, text: string) => boolean>;
   focusRequest?: number;
   skillsRequest?: number;
@@ -453,6 +454,7 @@ export function Composer(props: Props) {
     draftsRef.current = next;
     setDrafts(next);
   }
+  useImperativeHandle(props.getTextRef, () => () => draftsRef.current[key]?.text ?? '', [key]);
   useImperativeHandle(props.insertRef, () => (target: string, addition: string) => {
     const current = draftsRef.current[target] ?? emptyDraft;
     const text = (current.text ? current.text + '\n\n' : '') + addition + '\n\n';
@@ -653,7 +655,49 @@ export function Composer(props: Props) {
     !props.disabled &&
     !props.submitting,
   );
-  async function send() {
+  // A queued turn is just this unchanged draft. Never persist or replay it after navigation.
+  const [queued, setQueued] = useState<{ scope: string; draft: MessageDraft; turnId: string }>();
+  const latest = props.thread?.turns.at(-1);
+  const queueScope = JSON.stringify([skillsScope, props.runtimeKey, props.settings]);
+  const queueReady = Boolean(
+    canSend &&
+    !slash &&
+    !composing &&
+    !props.offline &&
+    !props.interrupting &&
+    !props.savingModelDefaults &&
+    !props.liveSettingsPending &&
+    props.thread?.managed &&
+    !props.thread.capacityRetry &&
+    !latest?.reconnect &&
+    !draft.images.length &&
+    !media.length &&
+    !draft.files?.length &&
+    !draft.skills?.length,
+  );
+  const canQueue =
+    queueReady && active && props.thread?.status === 'running' && latest?.status === 'running';
+  useLayoutEffect(() => {
+    if (!queued) return;
+    const sameDraft =
+      queueReady &&
+      queued.scope === queueScope &&
+      latest?.id === queued.turnId &&
+      queued.draft === draft &&
+      draftsRef.current[key] === draft;
+    if (sameDraft && canQueue) return;
+    setQueued(undefined);
+    if (
+      sameDraft &&
+      latest?.status === 'completed' &&
+      !active &&
+      (props.thread?.status === 'completed' || props.thread?.status === 'idle')
+    )
+      void send(queued.draft);
+  });
+  async function send(queuedDraft?: MessageDraft) {
+    if (queued && !queuedDraft) return;
+    if (queuedDraft && (active || draftsRef.current[key] !== queuedDraft)) return;
     if (composingRef.current) return;
     // Every submission path, including the button and a dismissed menu, uses this dispatcher.
     if (slash) {
@@ -696,6 +740,22 @@ export function Composer(props: Props) {
           unavailable={props.skillsUnavailable}
           onClose={() => setSkillsOpen(undefined)}
         />
+      )}
+      {(queued || canQueue) && (
+        <div className="composer-next-turn">
+          {queued && <span role="status">{t('composer:queued')}</span>}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              if (queued) setQueued(undefined);
+              else if (canQueue && latest && draftsRef.current[key] === draft)
+                setQueued({ scope: queueScope, draft, turnId: latest.id });
+            }}
+          >
+            {t(queued ? 'composer:cancelQueue' : 'composer:queue')}
+          </Button>
+        </div>
       )}
       {props.submitting && (
         <p className="composer-resume-status" role="status">
@@ -1187,7 +1247,9 @@ export function Composer(props: Props) {
                 void send();
               }}
               disabled={
-                slash ? executingCommand || Boolean(selectedCommand?.unavailableReason) : !canSend
+                slash
+                  ? executingCommand || Boolean(selectedCommand?.unavailableReason)
+                  : !canSend || Boolean(queued)
               }
             >
               <ArrowUp size={21} strokeWidth={2.2} aria-hidden="true" />

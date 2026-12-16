@@ -1,11 +1,55 @@
+import { createECDH, randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import { afterEach, expect, it } from 'vitest';
+import webpush from 'web-push';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '../../src/shared/types';
 import { harness, operationId } from './domain-helpers';
 
 const resources: ReturnType<typeof harness>[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const resource of resources.splice(0)) resource.close();
+});
+
+it('sends a generic encrypted push for unmuted terminal events and respects notification mute', async () => {
+  const ctx = harness();
+  resources.push(ctx);
+  const ecdh = createECDH('prime256v1');
+  ecdh.generateKeys();
+  ctx.service.savePushSubscription({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/test-subscription',
+    keys: {
+      p256dh: ecdh.getPublicKey().toString('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+    },
+  });
+  const delivery = vi
+    .spyOn(webpush, 'sendNotification')
+    .mockResolvedValue({ statusCode: 201 } as never);
+  const created = await ctx.service.createThread('project', { clientOperationId: operationId() });
+  const id = (created.result as { threadId: string }).threadId;
+  ctx.service.setThreadNotifications(id, false);
+  const first = await ctx.service.startTurn(id, {
+    clientOperationId: operationId(),
+    text: 'private prompt',
+  });
+  ctx.codex.complete(id, (first.result as { turnId: string }).turnId);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(delivery).not.toHaveBeenCalled();
+  ctx.service.setThreadNotifications(id, true);
+  const second = await ctx.service.startTurn(id, {
+    clientOperationId: operationId(),
+    text: 'private prompt',
+  });
+  ctx.codex.complete(id, (second.result as { turnId: string }).turnId);
+  await vi.waitFor(() => expect(delivery).toHaveBeenCalledTimes(1));
+  const payload = JSON.parse(delivery.mock.calls[0]?.[1] as string);
+  expect(payload).toMatchObject({
+    type: 'covro-push',
+    kind: 'completion',
+    destination: { threadId: id, projectId: 'project' },
+  });
+  expect(JSON.stringify(payload)).not.toContain('private prompt');
 });
 
 it.each(['completed', 'failed', 'interrupted'] as const)(

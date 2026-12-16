@@ -150,7 +150,10 @@ export class Projection {
       thread.turns.at(-1)?.id !== usage.turnId
     )
       return false;
-    thread.tokenUsage = { ...structuredClone(usage), model: thread.runtimeSettings?.model };
+    thread.tokenUsage = {
+      ...structuredClone(usage),
+      model: usage.model ?? thread.runtimeSettings?.model,
+    };
     this.touch(threadId);
     return true;
   }
